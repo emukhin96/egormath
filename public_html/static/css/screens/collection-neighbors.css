@@ -42,4 +42,10 @@
   .collection-variants-label {
     color: var(--muted);
   }
+
+  /* Кнопка-меню «Взять» в шапке подборки — заливная: открытое меню
+     не осветляет её, как .ai-menu[open] у вторичных кнопок */
+  .take-menu[open] > summary.btn {
+    background: var(--accent-dark);
+  }
 }
