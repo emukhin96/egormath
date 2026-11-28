@@ -58,21 +58,24 @@ def _short_name(student):
     return _student_name(student)
 
 
-# Подпись бейджа: кому выдавали последним (группа или ученик вне неё),
-# дальше — «+N»; выдача свежее FRESH_DAYS дней — акцентный цвет.
+# Подпись бейджа: кому выдавали — сначала группы, потом ученики вне групп
+# (каждые — от последней выдачи), дальше — «+N»; выдача свежее FRESH_DAYS
+# дней — акцентный цвет.
 BADGE_RECIPIENTS = 2
 FRESH_DAYS = 30
 
 
 def badge_label(events):
-    """Последние получатели по убыванию даты: (подписи, сколько скрыто)."""
+    """Получатели: (подписи, сколько скрыто). Группы — первыми: задача,
+    выданная группе, подписывается её названием, даже если позже её давали
+    паре учеников по одному; дальше ученики вне групп, по убыванию даты."""
     seen, names = set(), []
-    for event in events:
-        for key, name in ([(('g', g.pk), g.name) for g in event.groups]
-                          + [(('s', s.pk), _short_name(s)) for s in event.students]):
-            if key not in seen:
-                seen.add(key)
-                names.append(name)
+    keyed = ([(('g', g.pk), g.name) for event in events for g in event.groups]
+             + [(('s', s.pk), _short_name(s)) for event in events for s in event.students])
+    for key, name in keyed:
+        if key not in seen:
+            seen.add(key)
+            names.append(name)
     return names[:BADGE_RECIPIENTS], max(len(names) - BADGE_RECIPIENTS, 0)
 
 

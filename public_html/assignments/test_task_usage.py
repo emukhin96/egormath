@@ -178,7 +178,7 @@ class TaskUsageTests(TestCase):
 
 
 class UsageBadgeLabelTests(TestCase):
-    """Подпись бейджа: последние получатели, не больше двух, дальше «+N»."""
+    """Подпись бейджа: группы первыми, не больше двух, дальше «+N»."""
 
     def setUp(self):
         self.teacher = make_teacher()
@@ -193,12 +193,14 @@ class UsageBadgeLabelTests(TestCase):
                           kind='assignment', title='Листок', url='/',
                           groups=list(groups), students=list(students))
 
-    def test_latest_first_without_repeats(self):
+    def test_groups_first_without_repeats(self):
         events = [self.event(1, students=[self.ivanov]),
                   self.event(5, groups=[self.group]),
                   self.event(9, students=[self.ivanov, self.petrov])]
-        self.assertEqual(badge_label(events), (['Иванов П.', '9А'], 1))
-        self.assertEqual(badge_label(events[:2]), (['Иванов П.', '9А'], 0))
+        # Выдача группе — названием группы, хотя позже давали ученику
+        self.assertEqual(badge_label(events), (['9А', 'Иванов П.'], 1))
+        self.assertEqual(badge_label(events[:2]), (['9А', 'Иванов П.'], 0))
+        self.assertEqual(badge_label([events[0], events[2]]), (['Иванов П.', 'Ученик/ов П.'], 0))
 
     def test_badge_shows_recipients_and_freshness(self):
         worksheet = make_worksheet(self.teacher)
