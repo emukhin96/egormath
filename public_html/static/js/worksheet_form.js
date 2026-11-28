@@ -159,6 +159,16 @@
     });
   }
 
+  // Название существующих настроек (ввод или подсказка datalist) — галочка
+  // «для новых» как у них: перезапись не снимает признак молча
+  if (dialogForm) {
+    dialogForm.elements.namedItem('name').addEventListener('input', function (event) {
+      var name = event.target.value.trim();
+      var existing = presets.filter(function (p) { return p.name === name; })[0];
+      if (existing) dialogForm.elements.namedItem('is_default').checked = !!existing.is_default;
+    });
+  }
+
   // Сохранение настроек: из окна (новое название) или «Обновить» (выбранные)
   function savePreset(name, isDefault, done) {
     var body = new FormData();
