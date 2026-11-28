@@ -162,9 +162,16 @@ class SuperuserAssignmentAccessTests(TestCase):
         own = make_assignment(
             self.admin, own_student, status=Assignment.STATUS_SUBMITTED,
             submitted_at=timezone.now())
+        # По умолчанию — только свои работы, без столбца «Владелец»
         response = self.client.get(reverse('assignment_list'))
+        self.assertEqual(response.context['stats']['total'], 1)
+        self.assertNotContains(response, self.worksheet.title)
+        self.assertNotContains(response, '<th>Владелец</th>')
+        # «Все владельцы» — общий список со столбцом владельца
+        response = self.client.get(reverse('assignment_list'), {'owner': 'all'})
         self.assertEqual(response.context['stats']['total'], 2)
         self.assertContains(response, self.worksheet.title)
+        self.assertContains(response, '<th>Владелец</th>')
         self.assertContains(
             response, self.teacher.get_full_name() or self.teacher.username)
 

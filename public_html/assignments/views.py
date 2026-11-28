@@ -221,9 +221,19 @@ def assignment_list(request):
     student_id = request.GET.get('student', '').strip()
     worksheet_id = request.GET.get('worksheet', '').strip()
     due = request.GET.get('due', '').strip()
-    owner_id = request.GET.get('owner', '').strip()
+    # Владелец — только у суперпользователя: по умолчанию свои работы, как
+    # у учителя; «Все владельцы» (owner=all) — общий список со столбцом
+    # «Владелец», конкретный учитель — его работы.
+    owner_param = request.GET.get('owner', '').strip()
+    show_owner = False
     if not request.user.is_superuser:
-        owner_id = ''
+        owner_param = owner_id = ''
+    elif owner_param == 'all':
+        owner_id, show_owner = '', True
+    elif owner_param.isdigit():
+        owner_id = owner_param
+    else:
+        owner_param, owner_id = '', str(request.user.pk)
 
     if q:
         assignments = assignments.filter(
@@ -306,6 +316,7 @@ def assignment_list(request):
                              and settings.INDEPENDENT_WORKS_ENABLED) else 'ordinary'
     params = request.GET.copy()
     params['kind'] = kind
+    params['owner'] = owner_id
     grouped = list(grouped) if kind != 'independent' else []
     for group in grouped:
         group['kind'] = 'ordinary'
@@ -425,8 +436,9 @@ def assignment_list(request):
         'recipient_filter': recipients,
         'filters': {
             'q': q, 'status': status, 'student': student_id, 'group': recipients['group_value'],
-            'worksheet': worksheet_id, 'due': due, 'owner': owner_id, 'kind': kind,
+            'worksheet': worksheet_id, 'due': due, 'owner': owner_param, 'kind': kind,
         },
+        'show_owner': show_owner,
         'return_query': request.GET.urlencode(),
     })
 
