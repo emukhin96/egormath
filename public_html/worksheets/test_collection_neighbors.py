@@ -60,6 +60,17 @@ class CollectionNeighborsTests(TestCase):
         self.assertEqual(back['next'].pk, self.kr.pk)
         self.assertEqual((back['position'], back['total']), (2, 3))
 
+    def test_section_list_shows_variants_in_one_row(self):
+        """Список раздела: работа в вариантах — одной строкой с сегментами."""
+        response = self.page(self.parent, view='tree')
+        groups = response.context['child_groups']
+        self.assertEqual([len(g['nodes']) for g in groups], [3, 2, 1])
+        self.assertEqual([v['label'] for v in groups[0]['variants']], ['1', '2', '3'])
+        self.assertEqual(groups[2]['variants'], [])
+        self.assertContains(response, 'collection-child-variants', count=2)
+        self.assertContains(response, '>Самостоятельная работа III.1</a>', count=1)
+        self.assertNotContains(response, 'Раздел: 6')
+
     def test_single_work_has_arrows_only(self):
         neighbors = self.page(self.kr).context['neighbors']
         self.assertEqual(neighbors['variants'], [])

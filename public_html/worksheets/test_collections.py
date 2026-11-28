@@ -294,7 +294,9 @@ class CollectionFlatViewTests(TestCase):
             finally:
                 views.FLAT_ITEMS_LIMIT = old
         self.assertIsNone(response.context['flat_groups'])
-        self.assertContains(response, 'слишком много задач')
+        # Без пояснения — сразу список подборок раздела
+        self.assertNotContains(response, 'слишком много задач')
+        self.assertContains(response, '<th>Подборка</th>', html=False)
 
     def test_flat_limit_fits_cart_limit(self):
         from worksheets import cart, views

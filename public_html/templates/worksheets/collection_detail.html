@@ -8,7 +8,8 @@
     {# Крошки — ссылками: каталог, источник, родительские разделы (раньше — текстом) #}
     <nav class="page-crumbs" aria-label="Путь"><a href="{% url 'collection_list' %}">Подборки</a><a href="{% url 'collection_list' %}?source={{ collection.source_id }}">{{ collection.source }}</a>{% for node in collection_ancestors %}<a href="{% url 'collection_detail' node.pk %}">{{ node.catalog_title }}</a>{% endfor %}</nav>
     <h1>{{ collection.catalog_title }}</h1>
-    <p class="page-subtitle">{% if children %}Раздел: {{ children|length }} {{ children|length|plural_ru:'подборка,подборки,подборок' }}{% if flat_groups %}, {{ cart_task_ids|length }} {{ cart_task_ids|length|plural_ru:'задача,задачи,задач' }}{% endif %}{% elif tasks_total %}{{ tasks_total }} {{ tasks_total|plural_ru:'задача,задачи,задач' }}{% if section_nav %}, {{ section_nav|length }} {{ section_nav|length|plural_ru:'параграф,параграфа,параграфов' }}{% endif %}{% if page.has_other_pages %}, страница {{ page.number }} из {{ page.paginator.num_pages }}{% endif %}{% else %}Подборка{% endif %}{% if collection_filter.active %}, по фильтру панели: <a href="{{ collection_filter.reset_url }}">показать все</a>{% endif %}</p>
+    {# У раздела подзаголовка нет: число подборок видно по списку, а «Раздел: N подборок» только занимало строку #}
+    {% if not children or collection_filter.active %}<p class="page-subtitle">{% if children %}Показаны задачи по фильтру панели{% elif tasks_total %}{{ tasks_total }} {{ tasks_total|plural_ru:'задача,задачи,задач' }}{% if section_nav %}, {{ section_nav|length }} {{ section_nav|length|plural_ru:'параграф,параграфа,параграфов' }}{% endif %}{% if page.has_other_pages %}, страница {{ page.number }} из {{ page.paginator.num_pages }}{% endif %}{% else %}Подборка{% endif %}{% if collection_filter.active %}{% if not children %}, по фильтру панели{% endif %}: <a href="{{ collection_filter.reset_url }}">показать все</a>{% endif %}</p>{% endif %}
     {# Соседи того же уровня (worksheets/collection_neighbors.py): варианты одной работы — сегментами, с той же страницей и фильтром; стрелки — в соседнюю работу на тот же вариант #}
     {% if neighbors.variants or collection_ancestors and neighbors.prev or collection_ancestors and neighbors.next %}
     <nav class="collection-neighbors" aria-label="Соседние подборки">
@@ -54,6 +55,8 @@
     {% endif %}
     {% if flat_groups %}
     <a class="btn btn-secondary" href="?view=tree" title="Подборки раздела деревом, без задач">Деревом</a>
+    {% elif tree_view %}
+    <a class="btn btn-secondary" href="{{ request.path }}" title="Подборки раздела с задачами на одной странице">Списком</a>
     {% endif %}
     {% if can_edit %}
     <a class="btn btn-secondary" href="{% url 'collection_edit' collection.pk %}">Редактировать</a>
@@ -87,10 +90,10 @@
 
 <div class="card worksheet-items-card">
   {% if children %}
-  {% if not flat_groups %}
+  {# Пояснения «это раздел» и «слишком много задач» убраны: список подборок говорит сам за себя; остаётся только пустой результат фильтра #}
+  {% if flat_filtered_empty %}
   <div class="collection-view-switch">
-    {% if flat_filtered_empty %}<span class="muted">В подборках раздела нет задач по выбранному фильтру.</span> <a class="btn btn-small btn-secondary" href="{{ collection_filter.reset_url }}">Все задачи</a>{% elif flat_too_big %}<span class="muted">В разделе слишком много задач для одной страницы — откройте подраздел.</span>{% else %}<span class="muted">Это раздел, который объединяет дочерние подборки.</span>{% endif %}
-    {% if tree_view %}<a class="btn btn-small btn-secondary" href="{{ request.path }}">Списком</a>{% endif %}
+    <span class="muted">В подборках раздела нет задач по выбранному фильтру.</span> <a class="btn btn-small btn-secondary" href="{{ collection_filter.reset_url }}">Все задачи</a>
   </div>
   {% endif %}
   {% if flat_groups %}
@@ -108,10 +111,10 @@
   {% else %}
   <div class="catalog-table-wrap"><table class="list table-stack">
     <tr><th>Подборка</th><th>Задач</th></tr>
-    {% for child in children %}
+    {% for group in child_groups %}
     <tr>
-      <td class="stack-primary"><a href="{% url 'collection_detail' child.pk %}" title="{{ child.catalog_title }}">{{ child.short_title }}</a>{% if child.children_total %} <span class="muted">раздел</span>{% endif %}</td>
-      <td data-label="Задач">{{ child.items_total }}</td>
+      <td class="stack-primary"><a href="{% url 'collection_detail' group.first.pk %}" title="{{ group.first.catalog_title }}">{{ group.first.short_title }}</a>{% if group.first.children_total %} <span class="muted">раздел</span>{% endif %}{% if group.variants %} <span class="seg collection-child-variants" aria-label="Варианты">{% for variant in group.variants %}<a class="seg-item" href="{% url 'collection_detail' variant.node.pk %}" title="{{ variant.node.variant|default:'Вариант' }}">{{ variant.label }}</a>{% endfor %}</span>{% endif %}</td>
+      <td data-label="Задач">{{ group.items_label }}</td>
     </tr>
     {% endfor %}
   </table></div>
