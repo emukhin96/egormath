@@ -23,7 +23,9 @@
         </select>
       </label>
       <button type="button" class="icon-btn" data-preset-delete{% if not applied_preset %} hidden{% endif %} aria-label="Удалить выбранные настройки" title="Удалить выбранные настройки">×</button>
-      <button type="button" class="btn btn-secondary btn-small ws-preset-save" data-dialog-open="preset-dialog" title="Запомнить шапку и префикс PDF, чтобы сразу создавать такие листки">Сохранить настройки</button>
+      {# «Обновить» — перезаписать выбранные настройки текущей шапкой и префиксом PDF без окна; «Сохранить как…» — под новым названием #}
+      <button type="button" class="btn btn-secondary btn-small" data-preset-update{% if not applied_preset %} hidden{% endif %} title="Записать в выбранные настройки текущую шапку и префикс PDF">Обновить</button>
+      <button type="button" class="btn btn-secondary btn-small ws-preset-save" data-dialog-open="preset-dialog" data-preset-save-open title="Запомнить шапку и префикс PDF, чтобы сразу создавать такие листки">{% if applied_preset %}Сохранить как…{% else %}Сохранить настройки{% endif %}</button>
     </div>
     {% if applied_preset and not worksheet %}<p class="helptext ws-preset-note">Шапка заполнена по настройкам «{{ applied_preset.name }}».</p>{% endif %}
     {# Макет шапки PDF: рамка, верхняя строка мелким рубленым, название крупно по центру, подзаголовок под ним #}
@@ -75,6 +77,7 @@
   <form method="dialog" data-preset-form>
     <h3>Сохранить настройки листка</h3>
     <p class="helptext">Запоминаются шапка (кроме названия) и префикс имени PDF. То же название — настройки перезапишутся.</p>
+    <p class="helptext" data-preset-prefix-note></p>
     <p>
       <label for="preset-name">Название настроек</label>
       <input type="text" id="preset-name" name="name" maxlength="100" required list="preset-names" value="{{ applied_preset.name|default:'' }}" placeholder="Например, 8 класс, лицей">
@@ -91,5 +94,5 @@
 {% endblock %}
 {% block extra_js %}
 {# dialogs.js и autosave.js уже в app.js (base.html) #}
-<script defer src="{% static 'js/worksheet_form.js' %}"></script>
+<script defer src="{% static 'js/worksheet_form.js' %}?v=5"></script>
 {% endblock %}
