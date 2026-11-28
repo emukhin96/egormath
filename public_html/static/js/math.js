@@ -29,8 +29,36 @@ function renderMathContent(el) {
     macros: {'\\degr': '^{\\circ}', '\\divby': '\\mathrel{\\mathchoice{\\footnotesize\\varvdots}{\\footnotesize\\varvdots}{\\scriptscriptstyle\\varvdots}{\\scriptscriptstyle\\varvdots}}'},
     throwOnError: false,
   });
+  glueMathPunctuation(el);
   // Запоминаем результат, а не флаг: после редактирования рендер нужен снова.
   renderedMathContents.set(el, el.innerHTML);
+}
+
+// Знак после формулы («$A_1B_1C_1$.») не переносится на строку один: браузер
+// разрешает разрыв после формулы KaTeX (inline-block), а нулевой «склеивающий»
+// символ (U+2060) Chrome не учитывает. Формулу и знаки за ней оборачиваем в
+// .math-glue (white-space: nowrap, screens/math-glue.css). Только короткие
+// формулы — до MATH_GLUE_MAX_BASES частей .base: длинную формулу KaTeX
+// переносит внутри по знакам «=», «+», и nowrap лишил бы её этого.
+var MATH_GLUE_MAX_BASES = 3;
+var MATH_GLUE_PUNCT = /^[.,;:!?)\]»…%]+/;
+function glueMathPunctuation(el) {
+  el.querySelectorAll('.katex').forEach(function (katexEl) {
+    var formula = katexEl.parentElement;
+    if (!formula || formula === el || katexEl.closest('.katex-display')) return;
+    if (formula.parentElement && formula.parentElement.classList.contains('math-glue')) return;
+    var next = formula.nextSibling;
+    if (!next || next.nodeType !== Node.TEXT_NODE) return;
+    var match = MATH_GLUE_PUNCT.exec(next.data);
+    if (!match) return;
+    if (katexEl.querySelectorAll('.katex-html > .base').length > MATH_GLUE_MAX_BASES) return;
+    if (next.data.length > match[0].length) next.splitText(match[0].length);
+    var glue = document.createElement('span');
+    glue.className = 'math-glue';
+    formula.parentNode.insertBefore(glue, formula);
+    glue.appendChild(formula);
+    glue.appendChild(next);
+  });
 }
 
 // Ленивый рендер больших страниц (быстродействие 11.2026): на книжном листке

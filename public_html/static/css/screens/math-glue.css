@@ -1,0 +1,23 @@
+/* Формула KaTeX и знак препинания за ней — без разрыва строки: точка
+   не уходит на новую строку одна (static/js/math.js, glueMathPunctuation).
+
+   Подпункты «а)» — висячим отступом: перенос длинного подпункта (или строка
+   после \\ в тексте) идёт по линии текста, а не под буквой. Маркер «а)»
+   (::before, на картинке задачи — .task-png-marker) вынесен в поле слева
+   абсолютно; сам «а)» стоит там же, где раньше: на левом краю списка. */
+@layer components {
+  .math-glue {
+    white-space: nowrap;
+  }
+
+  ol.subitems > li {
+    position: relative;
+    padding-left: var(--subitem-marker);
+  }
+
+  ol.subitems > li::before,
+  ol.subitems > li > .task-png-marker:first-child {
+    position: absolute;
+    left: 0;
+  }
+}
