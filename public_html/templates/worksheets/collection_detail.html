@@ -22,14 +22,25 @@
   {# Действия над подборкой — одна заливная кнопка; настройки просмотра ниже, отдельным рядом #}
   <div class="form-buttons collection-head-actions">
     {% if can_use %}
+    {% if independentworks_enabled and tasks_total %}
+    {# «Взять» — одна кнопка-меню (details.ai-menu закрывает shell.js): листок или самостоятельная, чтобы шапка помещалась в один ряд #}
+    <details class="ai-menu take-menu">
+      <summary class="btn" title="Взять подборку себе: листком или самостоятельной">Взять<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6l4 4 4-4"/></svg></summary>
+      <div class="more-menu-list is-left">
+        <form method="post" action="{% url 'collection_use' collection.pk %}">
+          {% csrf_token %}
+          <button type="submit" title="Копия подборки в «Мои листки»: её можно менять и задавать ученикам">Как листок</button>
+        </form>
+        <form method="post" action="{% url 'collection_to_independent' collection.pk %}">
+          {% csrf_token %}
+          <button type="submit" title="Новая самостоятельная: номера подборки, к ним можно добавить аналоги">Самостоятельной по образцу</button>
+        </form>
+      </div>
+    </details>
+    {% else %}
     <form method="post" action="{% url 'collection_use' collection.pk %}" title="Копия подборки в «Мои листки»: её можно менять и задавать ученикам">
       {% csrf_token %}
       <button class="btn" type="submit">Взять как листок</button>
-    </form>
-    {% if independentworks_enabled and tasks_total %}
-    <form method="post" action="{% url 'collection_to_independent' collection.pk %}" title="Новая самостоятельная: номера подборки, к ним можно добавить аналоги">
-      {% csrf_token %}
-      <button class="btn btn-secondary" type="submit">Самостоятельная по образцу</button>
     </form>
     {% endif %}
     {% endif %}

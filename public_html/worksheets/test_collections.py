@@ -60,7 +60,9 @@ class CollectionTests(TestCase):
         self.assertContains(source, 'Готовая тема')
         detail = self.client.get(reverse(
             'collection_detail', args=[self.collection.pk]))
-        self.assertContains(detail, 'Взять как листок')
+        # «Взять» — меню: листком или самостоятельной (шапка в один ряд)
+        self.assertContains(detail, 'Как листок')
+        self.assertContains(detail, reverse('collection_use', args=[self.collection.pk]))
         self.assertContains(detail, 'Поясните вычисление')
         self.assertContains(detail, 'toggle-answers')
         self.assertContains(detail, 'class="show-toggles"')  # «Показать: ответы, маски» (G8)
