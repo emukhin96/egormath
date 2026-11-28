@@ -84,9 +84,9 @@
       action="{% url 'worksheet_quick_update' worksheet.pk %}">{% csrf_token %}</form>
 
 <div class="card worksheet-items-card">
-  <h2 class="worksheet-items-heading"><span>Задачи листка</span>
+  <div class="worksheet-items-heading">
     {% include 'includes/show_toggles.html' %}
-  </h2>
+  </div>
   <div id="ws-undo">
   {% if deleted_items %}
   <div class="undo-bar">
