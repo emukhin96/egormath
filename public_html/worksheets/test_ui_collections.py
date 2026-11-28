@@ -48,8 +48,9 @@ class AuthoredPanelTests(TestCase):
         topics = html.split('data-authored-topic-menu', 1)[1].split('</details>', 1)[0]
         self.assertIn('data-authored-topic=""', topics)
         self.assertIn('Алгебра › Уравнения', topics)
-        actions = html.split('<div class="page-actions">', 1)[1].split('</details>', 1)[0]
-        self.assertIn('more-menu is-head', actions)
+        # «⋯» вида — в ряду фильтров, а не отдельной строкой шапки
+        self.assertNotIn('<div class="page-actions">', html)
+        actions = html.split('aria-label="Вид списка листков"', 1)[1].split('</details>', 1)[0]
         self.assertIn('Вид: таблица', actions)
         self.assertIn('data-sheet-scope="all"', actions)
         self.assertNotIn('<nav class="seg" aria-label="Вид">', html)
