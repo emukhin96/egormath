@@ -20,4 +20,16 @@
     position: absolute;
     left: 0;
   }
+
+  /* Подборка: задача без основного текста (только подпункты, Шабунин IV.44)
+     — строка с одним номером не занимает места, «а)» стоит на строке номера.
+     Номер выведен из потока (absolute без смещений — остаётся на месте),
+     подпункты и так сдвинуты на колонку номера (--task-indent). */
+  #ws-items.ws-collection .ws-content > .task-line:has(> .task-text:empty) {
+    position: absolute;
+  }
+
+  #ws-items.ws-collection .ws-content > .task-line:has(> .task-text:empty) + ol.subitems {
+    margin-top: 0;
+  }
 }
