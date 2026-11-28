@@ -123,10 +123,95 @@
   \group_begin:
   \seq_set_split:Nnn \l__egormath_answer_parts_seq {\egorAnswerSeparator} {#2}
   \seq_map_inline:Nn \l__egormath_answer_parts_seq
-    {\egorOriginalRecordAnswer{#1}{##1}}
+    {\__egormath_record_part:nn {#1} {##1}}
   \group_end:
 }
+% Буква подпункта (\egorSubLabel{а} в начале \egorMathAnswer{…}, см.
+% worksheets/latex.py, _combined_answer) в таблице ответов уходит в столбец
+% номера: «7а) | ответ», а не «7 | а) ответ». Часть другого вида — как есть.
+\cs_new_protected:Npn \__egormath_record_part:nn #1#2
+  {
+    \bool_lazy_and:nnTF
+      { \tl_if_head_is_N_type_p:n {#2} }
+      {
+        \bool_lazy_or_p:nn
+          { \tl_if_head_eq_meaning_p:nN {#2} \egorMathAnswer }
+          { \tl_if_head_eq_meaning_p:nN {#2} \egorMathAnswerBlock }
+      }
+      { \__egormath_record_command:nNn {#1} #2 }
+      { \egorOriginalRecordAnswer {#1} {#2} }
+  }
+\cs_new_protected:Npn \__egormath_record_command:nNn #1#2#3
+  {
+    \tl_if_head_eq_meaning:nNTF {#3} \egorSubLabel
+      { \__egormath_record_labeled:nNw {#1} #2 #3 \q_stop }
+      { \egorOriginalRecordAnswer {#1} { #2 {#3} } }
+  }
+\cs_new_protected:Npn \__egormath_record_labeled:nNw #1#2 \egorSubLabel #3 #4 \q_stop
+  { \egorOriginalRecordAnswer {#1#3)} { #2 {#4} } }
 \ExplSyntaxOff
+% В рамке ответа (answers=inline) буква печатается перед ответом: «а)~».
+\providecommand{\egorSubLabel}[1]{#1)~}
+
+%% --- Ширина столбца ответов ------------------------------------------------
+% В egor.sty столбец «Ответ» — всегда половина строки: длинный ответ
+% переносился в узкой колонке при пустой правой половине страницы. Ширина
+% теперь — по самому широкому ответу: не уже прежней половины, не шире
+% места, оставшегося после столбца номеров. Ответы измеряются в группе
+% с выключенными счётчиками, метками и рисунками — второй набор не
+% меняет нумерацию и не дублирует \taskpic.
+\newlength{\egor@answidth}
+\newlength{\egor@ansnumwidth}
+\newlength{\egor@ansmaxwidth}
+\newcommand{\egor@measure@off}{%
+  \let\stepcounter\@gobble\let\refstepcounter\@gobble
+  \let\addtocounter\@gobbletwo\let\setcounter\@gobbletwo
+  \let\label\@gobble
+  \renewcommand{\taskpic}[2][]{}%
+}
+\newcommand{\egor@measurenum}[1]{\egor@measurenumaux#1}
+\newcommand{\egor@measurenumaux}[2]{%
+  \begingroup\egor@measure@off
+    \sbox\z@{#1}%
+    \ifdim\wd\z@>\egor@ansnumwidth\global\egor@ansnumwidth=\wd\z@\fi
+  \endgroup}
+\newcommand{\egor@measureans}[1]{\egor@measureansaux#1}
+\newcommand{\egor@measureansaux}[2]{%
+  \begingroup\egor@measure@off
+    \sbox\z@{\begin{varwidth}{\egor@ansmaxwidth}#2\end{varwidth}}%
+    % \egorMathAnswer в ячейке отнимает от ширины столбца рамку
+    % (2\fboxsep+2\fboxrule) — прибавляем её, иначе самый широкий ответ
+    % переносится
+    \dimen@=\dimexpr\wd\z@+2\fboxsep+2\fboxrule\relax
+    \ifdim\dimen@>\egor@answidth\global\egor@answidth=\dimen@\fi
+  \endgroup}
+\renewcommand{\printanswers}{%
+    \ifbool{egor@ansprinted}{}{%
+      \global\booltrue{egor@ansprinted}%
+      \newpage
+      \anshead
+      \settowidth{\egor@ansnumwidth}{\textbf{№}}%
+      \forlistloop{\egor@measurenum}{\egor@answerlist}%
+      \setlength{\egor@ansmaxwidth}{\dimexpr\linewidth-\egor@ansnumwidth
+        -4\tabcolsep-3\arrayrulewidth\relax}%
+      \setlength{\egor@answidth}{.5\linewidth}%
+      \forlistloop{\egor@measureans}{\egor@answerlist}%
+      \ifdim\egor@answidth>\egor@ansmaxwidth
+        \setlength{\egor@answidth}{\egor@ansmaxwidth}\fi
+      \renewcommand{\arraystretch}{1.5}%
+      \begin{longtable}{|c|p{\egor@answidth}|}
+        \hline
+        \textbf{№} & \textbf{Ответ} \\
+        \hline
+        \endfirsthead
+        \hline
+        \textbf{№} & \textbf{Ответ} \\
+        \hline
+        \endhead
+        \forlistloop{\egor@ansrow}{\egor@answerlist}%
+      \end{longtable}
+    }%
+}
 
 %% --- Висячие строки ------------------------------------------------------
 % Не оставляем первую или последнюю строку абзаца на другой странице.

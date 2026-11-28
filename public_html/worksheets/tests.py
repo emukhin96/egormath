@@ -205,8 +205,8 @@ class LatexGenerationTests(TestCase):
         self.assertNotIn('$2+2$', tex)
         self.assertIn('\\item $3+3$;', tex)
         # Ответы перенумерованы заново: а) и б)
-        self.assertIn(r'[{\egorMathAnswer{а)~2} \egorAnswerSeparator '
-                      r'\egorMathAnswer{б)~6}}]', tex)
+        self.assertIn(r'[{\egorMathAnswer{\egorSubLabel{а}2} \egorAnswerSeparator '
+                      r'\egorMathAnswer{\egorSubLabel{б}6}}]', tex)
 
     def test_many_long_subitem_answers_have_page_break_boundaries(self):
         # Геометрия 8, 4.2: единая рамка/строка таблицы обрезала 15 ответов.
@@ -222,7 +222,7 @@ class LatexGenerationTests(TestCase):
                 tex = task_to_tex(item, variant)
                 self.assertEqual(tex.count(r'\egorAnswerSeparator'), 14)
                 self.assertEqual(tex.count(r'\egorMathAnswer{'), 15)
-                self.assertIn(r'\egorMathAnswer{п)~Если прямые', tex)
+                self.assertIn(r'\egorMathAnswer{\egorSubLabel{п}Если прямые', tex)
 
     def test_subitem_display_answer_keeps_its_own_block(self):
         task = Task.objects.create(text_latex='Вычислите:')
@@ -231,8 +231,8 @@ class LatexGenerationTests(TestCase):
                 task=task, order=index, text_latex='Выражение',
                 answer_latex=answer)
         tex = task_to_tex(make_item(self.worksheet, task))
-        self.assertIn(r'\egorMathAnswer{а)~2} \egorAnswerSeparator '
-                      r'\egorMathAnswerBlock{б)~\[x=\frac12\]}', tex)
+        self.assertIn(r'\egorMathAnswer{\egorSubLabel{а}2} \egorAnswerSeparator '
+                      r'\egorMathAnswerBlock{\egorSubLabel{б}\[x=\frac12\]}', tex)
 
     def test_subitem_solutions_combined(self):
         # Решения подпунктов собираются в 6-й аргумент \task как ответы

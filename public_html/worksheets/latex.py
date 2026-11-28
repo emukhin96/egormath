@@ -182,9 +182,11 @@ def _combined_answer(task, subitems):
     parts = []
     if task.effective_answer_latex:
         parts.append(content(task))
+    # Буква подпункта — отдельной командой перед ответом: в рамке ответа она
+    # печатается «а)~», а в таблице ответов (answers=table) egorweb.sty
+    # переносит её в столбец номера — «7а)», а не «7 | а) …».
     parts.extend(
-        '%s)~%s' % (subitem_label(i),
-                    content(s))
+        '\\egorSubLabel{%s}%s' % (subitem_label(i), content(s))
         for i, s in enumerate(subitems) if s.effective_answer_latex
     )
     return _join_labeled(parts, 'stack')
