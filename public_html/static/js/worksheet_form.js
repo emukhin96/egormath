@@ -147,7 +147,11 @@
       // «Сохранить как…» при выбранных настройках — новое название: поле
       // пустое, иначе «Сохранить» молча перезаписало бы выбранные (для этого
       // есть «Обновить»)
-      if (select && select.value && dialogForm) dialogForm.elements.namedItem('name').value = '';
+      // и без галочки «для новых»: копия не забирает признак у выбранных
+      if (select && select.value && dialogForm) {
+        dialogForm.elements.namedItem('name').value = '';
+        dialogForm.elements.namedItem('is_default').checked = false;
+      }
       var prefix = cleanPrefix(field('pdf_prefix') ? field('pdf_prefix').value : '');
       prefixNote.textContent = prefix
         ? 'Префикс имени PDF: ' + prefix + '.'
