@@ -1,0 +1,63 @@
+/* Авторские листки: компактная шапка предпросмотра (правки 29.11).
+   «Показать: ответы, решения» — в строку пути листка, а не отдельным рядом;
+   число задач, дата и темы — одной строкой; видимость и возврат листка —
+   в «⋯» панели действий. */
+@layer components {
+  .authored-pane {
+    position: relative;
+  }
+
+  .authored-pane > .collection-view-options {
+    position: absolute;
+    top: calc(var(--space-4) - 4px);
+    right: var(--space-3);
+    margin: 0;
+  }
+
+  /* Место под тумблеры справа от пути листка */
+  .authored-preview-head > .page-crumbs {
+    padding-right: 17rem;
+  }
+
+  .authored-preview-meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-1) var(--space-2);
+    margin-top: 2px;
+  }
+
+  .authored-preview-meta > .page-meta {
+    margin: 0;
+  }
+
+  .authored-preview-meta > .authored-preview-topics {
+    display: flex;
+    margin: 0;
+  }
+
+  /* «⋯» владельца в панели действий: подпись видимости — мелким серым */
+  .authored-owner-menu .more-menu-list .muted {
+    padding: 6px var(--space-3) 2px;
+    font-size: var(--fs-sm);
+    white-space: nowrap;
+  }
+
+  .authored-stick > .authored-owner-menu > summary {
+    width: 36px;
+    height: 36px;
+    background: #fff;
+    color: var(--accent-dark);
+  }
+
+  @media (max-width: 759px) {
+    .authored-pane > .collection-view-options {
+      position: static;
+      margin: 0 var(--space-1) var(--space-2);
+    }
+
+    .authored-preview-head > .page-crumbs {
+      padding-right: 0;
+    }
+  }
+}

@@ -12,3 +12,9 @@
 </form>
 {% endif %}
 <a class="authored-open-link" href="{% url 'collection_detail' sheet.pk %}">Открыть на отдельной странице ↗</a>
+{# Видимость и возврат листка владельцу — редкие действия, в «⋯» панели, а не строкой под заголовком #}
+{% if is_owner %}
+<details class="more-menu authored-owner-menu"><summary aria-label="Видимость и возврат листка" title="Видимость и возврат листка"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="3" cy="8" r="1.4"/><circle cx="8" cy="8" r="1.4"/><circle cx="13" cy="8" r="1.4"/></svg></summary><div class="more-menu-list">
+  {% include 'worksheets/_authored_controls.html' with next_url=next_url %}
+</div></details>
+{% endif %}
