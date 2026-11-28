@@ -42,4 +42,22 @@
   .collection-variants-label {
     color: var(--muted);
   }
+
+  /* Кнопка-меню «Взять» в шапке подборки — заливная: открытое меню
+     не осветляет её, как .ai-menu[open] у вторичных кнопок */
+  .take-menu[open] > summary.btn {
+    background: var(--accent-dark);
+  }
+
+  /* Список подраздела: варианты одной работы — сегментами в той же строке */
+  .collection-child-variants {
+    margin-left: var(--space-2);
+    vertical-align: middle;
+  }
+
+  .collection-child-variants .seg-item {
+    min-width: 1.75rem;
+    padding: 2px var(--space-2);
+    font-size: var(--fs-sm);
+  }
 }

@@ -60,7 +60,9 @@ class CollectionTests(TestCase):
         self.assertContains(source, 'Готовая тема')
         detail = self.client.get(reverse(
             'collection_detail', args=[self.collection.pk]))
-        self.assertContains(detail, 'Взять как листок')
+        # «Взять» — меню: листком или самостоятельной (шапка в один ряд)
+        self.assertContains(detail, 'Как листок')
+        self.assertContains(detail, reverse('collection_use', args=[self.collection.pk]))
         self.assertContains(detail, 'Поясните вычисление')
         self.assertContains(detail, 'toggle-answers')
         self.assertContains(detail, 'class="show-toggles"')  # «Показать: ответы, маски» (G8)
@@ -292,7 +294,9 @@ class CollectionFlatViewTests(TestCase):
             finally:
                 views.FLAT_ITEMS_LIMIT = old
         self.assertIsNone(response.context['flat_groups'])
-        self.assertContains(response, 'слишком много задач')
+        # Без пояснения — сразу список подборок раздела
+        self.assertNotContains(response, 'слишком много задач')
+        self.assertContains(response, '<th>Подборка</th>', html=False)
 
     def test_flat_limit_fits_cart_limit(self):
         from worksheets import cart, views

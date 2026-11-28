@@ -37,7 +37,7 @@ from problems.views import filter_tasks
 
 from .collection_catalog import (catalog_title, collection_catalog,
                                  invalidate_collection_catalog, natural_key,
-                                 sort_key)
+                                 sort_key, variant_label)
 from .collection_pages import build_chunks, section_pages
 from .corpus import corpus_key_from_comment
 from .forms import WorksheetForm
@@ -609,6 +609,29 @@ def _visible_collection(request, pk):
 FLAT_ITEMS_LIMIT = 400
 
 
+def _child_groups(children):
+    """Строки списка раздела: одноимённые соседи подряд — одна работа
+    в нескольких вариантах (как в collection_neighbors) — одной строкой
+    с сегментами вариантов, а не четырьмя одинаковыми названиями."""
+    from .collection_neighbors import variant_number
+    groups = []
+    for child in children:
+        if groups and groups[-1]['nodes'][-1].catalog_title == child.catalog_title:
+            groups[-1]['nodes'].append(child)
+        else:
+            groups.append({'nodes': [child]})
+    for group in groups:
+        nodes = group['nodes']
+        totals = sorted({node.items_total for node in nodes})
+        group['first'] = nodes[0]
+        group['items_label'] = (str(totals[0]) if len(totals) == 1
+                                else f'{totals[0]}–{totals[-1]}')
+        group['variants'] = ([{'node': node, 'label': variant_number(node, number)}
+                              for number, node in enumerate(nodes, start=1)]
+                             if len(nodes) > 1 else [])
+    return groups
+
+
 def _visible_children(request, collection):
     """Дочерние подборки, которые вправе видеть учитель, с счётчиками."""
     children = collection.children.select_related('worksheet', 'source')
@@ -627,6 +650,7 @@ def _visible_children(request, collection):
     for child in children:
         child.catalog_title = _collection_title(child)
         child.short_title = _child_title(child, collection)
+        child.variant = variant_label(child.locator)
     children.sort(key=_collection_sort_key)
     return children
 
@@ -854,6 +878,7 @@ def collection_detail(request, pk):
                              for row in page_rows),
         'page': page,
         'children': children,
+        'child_groups': _child_groups(children),
         'flat_groups': flat_groups,
         'tree_view': request.GET.get('view') == 'tree',
         # Фильтр панели применён к подборкам «списком» и ничего не оставил

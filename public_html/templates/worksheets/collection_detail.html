@@ -8,27 +8,40 @@
     {# Крошки — ссылками: каталог, источник, родительские разделы (раньше — текстом) #}
     <nav class="page-crumbs" aria-label="Путь"><a href="{% url 'collection_list' %}">Подборки</a><a href="{% url 'collection_list' %}?source={{ collection.source_id }}">{{ collection.source }}</a>{% for node in collection_ancestors %}<a href="{% url 'collection_detail' node.pk %}">{{ node.catalog_title }}</a>{% endfor %}</nav>
     <h1>{{ collection.catalog_title }}</h1>
-    <p class="page-subtitle">{% if children %}Раздел: {{ children|length }} {{ children|length|plural_ru:'подборка,подборки,подборок' }}{% if flat_groups %}, {{ cart_task_ids|length }} {{ cart_task_ids|length|plural_ru:'задача,задачи,задач' }}{% endif %}{% elif tasks_total %}{{ tasks_total }} {{ tasks_total|plural_ru:'задача,задачи,задач' }}{% if section_nav %}, {{ section_nav|length }} {{ section_nav|length|plural_ru:'параграф,параграфа,параграфов' }}{% endif %}{% if page.has_other_pages %}, страница {{ page.number }} из {{ page.paginator.num_pages }}{% endif %}{% else %}Подборка{% endif %}{% if collection_filter.active %}, по фильтру панели: <a href="{{ collection_filter.reset_url }}">показать все</a>{% endif %}</p>
+    {# У раздела подзаголовка нет: число подборок видно по списку, а «Раздел: N подборок» только занимало строку #}
+    {% if not children or collection_filter.active %}<p class="page-subtitle">{% if children %}{% if flat_groups or flat_filtered_empty %}Показаны задачи по фильтру панели{% else %}Фильтр панели к списку подборок не применяется{% endif %}{% elif tasks_total %}{{ tasks_total }} {{ tasks_total|plural_ru:'задача,задачи,задач' }}{% if section_nav %}, {{ section_nav|length }} {{ section_nav|length|plural_ru:'параграф,параграфа,параграфов' }}{% endif %}{% if page.has_other_pages %}, страница {{ page.number }} из {{ page.paginator.num_pages }}{% endif %}{% else %}Подборка{% endif %}{% if collection_filter.active %}{% if not children %}, по фильтру панели{% endif %}: <a href="{{ collection_filter.reset_url }}">показать все</a>{% endif %}</p>{% endif %}
     {# Соседи того же уровня (worksheets/collection_neighbors.py): варианты одной работы — сегментами, с той же страницей и фильтром; стрелки — в соседнюю работу на тот же вариант #}
-    {% if neighbors %}
+    {% if neighbors.variants or collection_ancestors and neighbors.prev or collection_ancestors and neighbors.next %}
     <nav class="collection-neighbors" aria-label="Соседние подборки">
-      {% if neighbors.prev %}<a class="collection-neighbor is-prev" href="{% url 'collection_detail' neighbors.prev.pk %}" title="Предыдущая: {{ neighbors.prev.catalog_title }}{% if neighbors.prev.variant %}, {{ neighbors.prev.variant|lower }}{% endif %}"><span aria-hidden="true">←</span><span class="collection-neighbor-title">{{ neighbors.prev.catalog_title }}</span></a>{% endif %}
+      {# У корня источника соседи уже есть в «Структуре источника» боковой панели — стрелки не дублируем #}
+      {% if neighbors.prev and collection_ancestors %}<a class="collection-neighbor is-prev" href="{% url 'collection_detail' neighbors.prev.pk %}" title="Предыдущая: {{ neighbors.prev.catalog_title }}{% if neighbors.prev.variant %}, {{ neighbors.prev.variant|lower }}{% endif %}"><span aria-hidden="true">←</span><span class="collection-neighbor-title">{{ neighbors.prev.catalog_title }}</span></a>{% endif %}
       {% if neighbors.variants %}<span class="collection-variants"><span class="collection-variants-label">Вариант</span><span class="seg">{% for variant in neighbors.variants %}<a class="seg-item" href="{% url 'collection_detail' variant.node.pk %}{% if page.number > 1 %}{% query_set task=None page=page.number %}{% else %}{% query_set task=None %}{% endif %}"{% if variant.current %} aria-current="page"{% endif %} title="{{ variant.node.variant|default:'Вариант' }}">{{ variant.label }}</a>{% endfor %}</span></span>{% endif %}
-      {% if neighbors.next %}<a class="collection-neighbor is-next" href="{% url 'collection_detail' neighbors.next.pk %}" title="Следующая: {{ neighbors.next.catalog_title }}{% if neighbors.next.variant %}, {{ neighbors.next.variant|lower }}{% endif %}"><span class="collection-neighbor-title">{{ neighbors.next.catalog_title }}</span><span aria-hidden="true">→</span></a>{% endif %}
+      {% if neighbors.next and collection_ancestors %}<a class="collection-neighbor is-next" href="{% url 'collection_detail' neighbors.next.pk %}" title="Следующая: {{ neighbors.next.catalog_title }}{% if neighbors.next.variant %}, {{ neighbors.next.variant|lower }}{% endif %}"><span class="collection-neighbor-title">{{ neighbors.next.catalog_title }}</span><span aria-hidden="true">→</span></a>{% endif %}
     </nav>
     {% endif %}
   </div>
   {# Действия над подборкой — одна заливная кнопка; настройки просмотра ниже, отдельным рядом #}
   <div class="form-buttons collection-head-actions">
     {% if can_use %}
+    {% if independentworks_enabled and tasks_total %}
+    {# «Взять» — одна кнопка-меню (details.ai-menu закрывает shell.js): листок или самостоятельная, чтобы шапка помещалась в один ряд #}
+    <details class="ai-menu take-menu">
+      <summary class="btn" title="Взять подборку себе: листком или самостоятельной">Взять<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6l4 4 4-4"/></svg></summary>
+      <div class="more-menu-list is-left">
+        <form method="post" action="{% url 'collection_use' collection.pk %}">
+          {% csrf_token %}
+          <button type="submit" title="Копия подборки в «Мои листки»: её можно менять и задавать ученикам">Как листок</button>
+        </form>
+        <form method="post" action="{% url 'collection_to_independent' collection.pk %}">
+          {% csrf_token %}
+          <button type="submit" title="Новая самостоятельная: номера подборки, к ним можно добавить аналоги">Самостоятельной по образцу</button>
+        </form>
+      </div>
+    </details>
+    {% else %}
     <form method="post" action="{% url 'collection_use' collection.pk %}" title="Копия подборки в «Мои листки»: её можно менять и задавать ученикам">
       {% csrf_token %}
       <button class="btn" type="submit">Взять как листок</button>
-    </form>
-    {% if independentworks_enabled and tasks_total %}
-    <form method="post" action="{% url 'collection_to_independent' collection.pk %}" title="Новая самостоятельная: номера подборки, к ним можно добавить аналоги">
-      {% csrf_token %}
-      <button class="btn btn-secondary" type="submit">Самостоятельная по образцу</button>
     </form>
     {% endif %}
     {% endif %}
@@ -39,6 +52,11 @@
       {% for task_id in cart_task_ids %}<input type="hidden" name="task_ids" value="{{ task_id }}">{% endfor %}
       <button class="btn btn-secondary" type="submit">{% if page.has_other_pages %}Страницу в корзину{% else %}Всё в корзину{% endif %} ({{ cart_task_ids|length }})</button>
     </form>
+    {% endif %}
+    {% if flat_groups %}
+    <a class="btn btn-secondary" href="?view=tree" title="Подборки раздела деревом, без задач">Деревом</a>
+    {% elif children and tree_view %}
+    <a class="btn btn-secondary" href="{{ request.path }}" title="Подборки раздела с задачами на одной странице">Списком</a>
     {% endif %}
     {% if can_edit %}
     <a class="btn btn-secondary" href="{% url 'collection_edit' collection.pk %}">Редактировать</a>
@@ -72,15 +90,12 @@
 
 <div class="card worksheet-items-card">
   {% if children %}
+  {# Пояснения «это раздел» и «слишком много задач» убраны: список подборок говорит сам за себя; остаётся только пустой результат фильтра #}
+  {% if flat_filtered_empty %}
   <div class="collection-view-switch">
-    {% if flat_groups %}
-    <span class="muted">Подборки раздела на одной странице (два уровня).</span>
-    <a class="btn btn-small btn-secondary" href="?view=tree">Деревом</a>
-    {% else %}
-    {% if flat_filtered_empty %}<span class="muted">В подборках раздела нет задач по выбранному фильтру.</span> <a class="btn btn-small btn-secondary" href="{{ collection_filter.reset_url }}">Все задачи</a>{% elif flat_too_big %}<span class="muted">В разделе слишком много задач для одной страницы — откройте подраздел.</span>{% else %}<span class="muted">Это раздел, который объединяет дочерние подборки.</span>{% endif %}
-    {% if tree_view %}<a class="btn btn-small btn-secondary" href="{{ request.path }}">Списком</a>{% endif %}
-    {% endif %}
+    <span class="muted">В подборках раздела нет задач по выбранному фильтру.</span> <a class="btn btn-small btn-secondary" href="{{ collection_filter.reset_url }}">Все задачи</a>
   </div>
+  {% endif %}
   {% if flat_groups %}
   <div id="ws-items" style="--task-num-col: calc({{ number_width }}ch + 1.1rem)" class="collection-flat ws-collection" data-answers-key="collection-show-answers">
     {% for group in flat_groups %}
@@ -96,10 +111,10 @@
   {% else %}
   <div class="catalog-table-wrap"><table class="list table-stack">
     <tr><th>Подборка</th><th>Задач</th></tr>
-    {% for child in children %}
+    {% for group in child_groups %}
     <tr>
-      <td class="stack-primary"><a href="{% url 'collection_detail' child.pk %}" title="{{ child.catalog_title }}">{{ child.short_title }}</a>{% if child.children_total %} <span class="muted">раздел</span>{% endif %}</td>
-      <td data-label="Задач">{{ child.items_total }}</td>
+      <td class="stack-primary"><a href="{% url 'collection_detail' group.first.pk %}" title="{{ group.first.catalog_title }}">{{ group.first.short_title }}</a>{% if group.first.children_total %} <span class="muted">раздел</span>{% endif %}{% if group.variants %} <span class="seg collection-child-variants" aria-label="Варианты">{% for variant in group.variants %}<a class="seg-item" href="{% url 'collection_detail' variant.node.pk %}" title="{{ variant.node.variant|default:'Вариант' }}">{{ variant.label }}</a>{% endfor %}</span>{% endif %}</td>
+      <td data-label="Задач">{{ group.items_label }}</td>
     </tr>
     {% endfor %}
   </table></div>

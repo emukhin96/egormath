@@ -118,7 +118,11 @@ class CollectionFilterTests(TestCase):
         # В виде дерева фильтр к подборкам не применяется — и не «нет задач»
         tree = self.client.get(url, {'topic': self.square.pk, 'view': 'tree'})
         self.assertNotContains(tree, empty_text)
-        self.assertContains(tree, 'Это раздел, который объединяет')
+        self.assertContains(tree, 'Списком')
+        # В дереве фильтр к подборкам не применяется — так и пишем
+        self.assertContains(tree, 'Фильтр панели к списку подборок не применяется')
+        self.assertNotContains(tree, 'Показаны задачи по фильтру панели')
+        self.assertContains(response, 'Показаны задачи по фильтру панели')
         nothing = Topic.objects.create(code='T.NONE', name='Без задач')
         self.assertContains(self.client.get(url, {'topic': nothing.pk}), empty_text)
 

@@ -21,7 +21,7 @@ def _siblings(rows, pk):
     return None
 
 
-def _variant_number(node, index):
+def variant_number(node, index):
     """Подпись сегмента: «3*» из «Вариант 3*», иначе номер по порядку."""
     tail = node.variant[len('Вариант'):].strip() if node.variant else ''
     return tail or str(index)
@@ -63,7 +63,7 @@ def collection_neighbors(source_row, pk):
     current = group[position]
     variants = []
     if len(group) > 1:
-        variants = [{'node': node, 'label': _variant_number(node, number),
+        variants = [{'node': node, 'label': variant_number(node, number),
                      'current': node.pk == pk}
                     for number, node in enumerate(group, start=1)]
     return {

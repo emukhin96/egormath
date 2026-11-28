@@ -134,7 +134,7 @@ class CollectionToIndependentTests(TestCase):
 
     def test_other_teacher_builds_work_from_published_collection(self):
         detail = self.client.get(reverse('collection_detail', args=[self.collection.pk]))
-        self.assertContains(detail, 'Самостоятельная по образцу')
+        self.assertContains(detail, 'Самостоятельной по образцу')
         response = self.client.post(self.url)
         work = Work.objects.get(owner=self.other)
         self.assertRedirects(response, reverse('independentworks:edit', args=[work.pk]),
@@ -199,5 +199,5 @@ class CollectionToIndependentTests(TestCase):
         with override_settings(INDEPENDENT_WORKS_ENABLED=False):
             self.assertEqual(self.client.post(self.url).status_code, 404)
             detail = self.client.get(reverse('collection_detail', args=[self.collection.pk]))
-            self.assertNotContains(detail, 'Самостоятельная по образцу')
+            self.assertNotContains(detail, 'Самостоятельной по образцу')
         self.assertFalse(Work.objects.exists())
