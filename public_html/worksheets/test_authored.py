@@ -447,6 +447,23 @@ class PublishPermissionTests(TestCase):
         own.refresh_from_db()
         self.assertTrue(own.is_published)
 
+    def test_owner_controls_in_preview_menu(self):
+        """Видимость и возврат листка в предпросмотре — в «⋯» панели действий."""
+        sheet = make_worksheet(self.editor, title='Подборка редактора')
+        sheet.grade = 6
+        sheet.save()
+        own = move_to_collections(sheet, self.editor)
+        self.client.force_login(self.editor)
+        response = self.client.get(reverse('collection_preview', args=[own.pk]),
+                                   HTTP_X_REQUESTED_WITH='XMLHttpRequest')
+        self.assertContains(response, 'authored-owner-menu')
+        self.assertContains(response, 'открыть всем учителям')
+        self.assertNotContains(response, 'authored-preview-owner')
+        self.client.force_login(self.guest)
+        response = self.client.get(reverse('collection_preview', args=[self.collection.pk]),
+                                   HTTP_X_REQUESTED_WITH='XMLHttpRequest')
+        self.assertContains(response, 'authored-owner-menu')
+
     def test_superuser_publishes_and_guest_owner_can_hide(self):
         root = get_user_model().objects.create_superuser('root', password='x')
         self.client.force_login(root)
