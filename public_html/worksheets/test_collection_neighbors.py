@@ -70,6 +70,8 @@ class CollectionNeighborsTests(TestCase):
         self.assertContains(response, 'collection-child-variants', count=2)
         self.assertContains(response, '>Самостоятельная работа III.1</a>', count=1)
         self.assertNotContains(response, 'Раздел: 6')
+        # У конечной подборки с ?view=tree нет кнопки «Списком»
+        self.assertNotContains(self.page(self.kr, view='tree'), 'Списком')
 
     def test_single_work_has_arrows_only(self):
         neighbors = self.page(self.kr).context['neighbors']

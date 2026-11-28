@@ -9,7 +9,7 @@
     <nav class="page-crumbs" aria-label="Путь"><a href="{% url 'collection_list' %}">Подборки</a><a href="{% url 'collection_list' %}?source={{ collection.source_id }}">{{ collection.source }}</a>{% for node in collection_ancestors %}<a href="{% url 'collection_detail' node.pk %}">{{ node.catalog_title }}</a>{% endfor %}</nav>
     <h1>{{ collection.catalog_title }}</h1>
     {# У раздела подзаголовка нет: число подборок видно по списку, а «Раздел: N подборок» только занимало строку #}
-    {% if not children or collection_filter.active %}<p class="page-subtitle">{% if children %}Показаны задачи по фильтру панели{% elif tasks_total %}{{ tasks_total }} {{ tasks_total|plural_ru:'задача,задачи,задач' }}{% if section_nav %}, {{ section_nav|length }} {{ section_nav|length|plural_ru:'параграф,параграфа,параграфов' }}{% endif %}{% if page.has_other_pages %}, страница {{ page.number }} из {{ page.paginator.num_pages }}{% endif %}{% else %}Подборка{% endif %}{% if collection_filter.active %}{% if not children %}, по фильтру панели{% endif %}: <a href="{{ collection_filter.reset_url }}">показать все</a>{% endif %}</p>{% endif %}
+    {% if not children or collection_filter.active %}<p class="page-subtitle">{% if children %}{% if flat_groups or flat_filtered_empty %}Показаны задачи по фильтру панели{% else %}Фильтр панели к списку подборок не применяется{% endif %}{% elif tasks_total %}{{ tasks_total }} {{ tasks_total|plural_ru:'задача,задачи,задач' }}{% if section_nav %}, {{ section_nav|length }} {{ section_nav|length|plural_ru:'параграф,параграфа,параграфов' }}{% endif %}{% if page.has_other_pages %}, страница {{ page.number }} из {{ page.paginator.num_pages }}{% endif %}{% else %}Подборка{% endif %}{% if collection_filter.active %}{% if not children %}, по фильтру панели{% endif %}: <a href="{{ collection_filter.reset_url }}">показать все</a>{% endif %}</p>{% endif %}
     {# Соседи того же уровня (worksheets/collection_neighbors.py): варианты одной работы — сегментами, с той же страницей и фильтром; стрелки — в соседнюю работу на тот же вариант #}
     {% if neighbors.variants or collection_ancestors and neighbors.prev or collection_ancestors and neighbors.next %}
     <nav class="collection-neighbors" aria-label="Соседние подборки">
@@ -55,7 +55,7 @@
     {% endif %}
     {% if flat_groups %}
     <a class="btn btn-secondary" href="?view=tree" title="Подборки раздела деревом, без задач">Деревом</a>
-    {% elif tree_view %}
+    {% elif children and tree_view %}
     <a class="btn btn-secondary" href="{{ request.path }}" title="Подборки раздела с задачами на одной странице">Списком</a>
     {% endif %}
     {% if can_edit %}
