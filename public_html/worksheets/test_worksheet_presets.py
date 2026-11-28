@@ -87,6 +87,23 @@ class WorksheetPresetTests(TestCase):
         self.assertContains(response, 'class="sheet-head-input"', count=4)
         self.assertContains(response, 'data-auto-prefix="math"')
 
+    def test_edit_page_selects_matching_preset(self):
+        """«Свойства листка»: совпадающие настройки выбраны, есть «Обновить»."""
+        self.save(name='Лицей')
+        sheet = Worksheet.objects.create(
+            title='Дроби', owner=self.owner, grade_label='8 класс',
+            author_name='Лицей 1535', pdf_prefix='licey-8')
+        response = self.client.get(reverse('worksheet_edit', args=[sheet.pk]))
+        self.assertEqual(response.context['applied_preset'].name, 'Лицей')
+        self.assertContains(response, 'data-preset-update title=')
+        self.assertContains(response, 'Сохранить как…')
+        # Другой префикс — уже не те настройки
+        sheet.pdf_prefix = 'alg8'
+        sheet.save()
+        response = self.client.get(reverse('worksheet_edit', args=[sheet.pk]))
+        self.assertIsNone(response.context['applied_preset'])
+        self.assertContains(response, 'data-preset-update hidden')
+
     def test_presets_are_private(self):
         self.save(name='Секретные настройки')
         preset = WorksheetPreset.objects.get()

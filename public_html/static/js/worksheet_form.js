@@ -71,6 +71,8 @@
   var presets = dataNode ? JSON.parse(dataNode.textContent) : [];
   var select = root.querySelector('[data-preset-select]');
   var deleteBtn = root.querySelector('[data-preset-delete]');
+  var updateBtn = root.querySelector('[data-preset-update]');
+  var saveOpenBtn = root.querySelector('[data-preset-save-open]');
   var dialog = document.getElementById('preset-dialog');
   var dialogForm = dialog && dialog.querySelector('[data-preset-form]');
   var FIELDS = ['grade_label', 'author_name', 'subtitle', 'pdf_prefix'];
@@ -90,6 +92,9 @@
 
   function syncDeleteButton() {
     if (deleteBtn) deleteBtn.hidden = !select.value;
+    // Выбраны настройки — «Обновить» их и «Сохранить как…» новые
+    if (updateBtn) updateBtn.hidden = !select.value;
+    if (saveOpenBtn) saveOpenBtn.textContent = select.value ? 'Сохранить как…' : 'Сохранить настройки';
   }
 
   function optionLabel(preset) {
@@ -134,42 +139,69 @@
     });
   }
 
+  // В окне сохранения — что запомнится как префикс PDF: без этого
+  // казалось, что префикс в настройки не попадает
+  var prefixNote = dialog && dialog.querySelector('[data-preset-prefix-note]');
+  if (saveOpenBtn && prefixNote) {
+    saveOpenBtn.addEventListener('click', function () {
+      var prefix = cleanPrefix(field('pdf_prefix') ? field('pdf_prefix').value : '');
+      prefixNote.textContent = prefix
+        ? 'Префикс имени PDF: ' + prefix + '.'
+        : 'Префикс имени PDF не задан — имя файла начнётся с предмета и класса листка.';
+    });
+  }
+
+  // Сохранение настроек: из окна (новое название) или «Обновить» (выбранные)
+  function savePreset(name, isDefault, done) {
+    var body = new FormData();
+    body.append('name', name);
+    if (isDefault) body.append('is_default', '1');
+    FIELDS.forEach(function (fieldName) { body.append(fieldName, field(fieldName) ? field(fieldName).value : ''); });
+    return fetch(root.dataset.presetSaveUrl, {
+      method: 'POST', body: body,
+      headers: {'X-CSRFToken': csrf(), 'X-Requested-With': 'XMLHttpRequest'}
+    })
+      .then(function (r) { return r.json(); })
+      .then(function (data) {
+        toast(data.ok, data.message);
+        if (!data.ok) return;
+        var saved = data.preset;
+        if (saved.is_default) presets.forEach(function (p) { p.is_default = false; });
+        presets = presets.filter(function (p) { return p.id !== saved.id; }).concat([saved]);
+        Array.prototype.forEach.call(select.options, function (option) {
+          var p = presetById(option.value);
+          if (p) option.textContent = optionLabel(p);
+        });
+        var option = select.querySelector('option[value="' + saved.id + '"]');
+        if (!option) {
+          option = document.createElement('option');
+          option.value = saved.id;
+          select.appendChild(option);
+        }
+        option.textContent = optionLabel(saved);
+        if (select.options[0] && !select.options[0].value) select.options[0].textContent = 'не выбраны';
+        select.value = String(saved.id);
+        syncDeleteButton();
+        if (dialogForm) dialogForm.elements.namedItem('name').value = saved.name;
+        if (done) done();
+      })
+      .catch(function () { toast(false, 'Нет связи — настройки не сохранены'); });
+  }
+
+  if (updateBtn) {
+    updateBtn.addEventListener('click', function () {
+      var preset = presetById(select.value);
+      if (preset) savePreset(preset.name, preset.is_default);
+    });
+  }
+
   if (dialogForm) {
     dialogForm.addEventListener('submit', function (event) {
       event.preventDefault();
-      var body = new FormData();
-      body.append('name', dialogForm.elements.namedItem('name').value);
-      if (dialogForm.elements.namedItem('is_default').checked) body.append('is_default', '1');
-      FIELDS.forEach(function (name) { body.append(name, field(name) ? field(name).value : ''); });
-      fetch(root.dataset.presetSaveUrl, {
-        method: 'POST', body: body,
-        headers: {'X-CSRFToken': csrf(), 'X-Requested-With': 'XMLHttpRequest'}
-      })
-        .then(function (r) { return r.json(); })
-        .then(function (data) {
-          toast(data.ok, data.message);
-          if (!data.ok) return;
-          var saved = data.preset;
-          if (saved.is_default) presets.forEach(function (p) { p.is_default = false; });
-          presets = presets.filter(function (p) { return p.id !== saved.id; }).concat([saved]);
-          Array.prototype.forEach.call(select.options, function (option) {
-            var p = presetById(option.value);
-            if (p) option.textContent = optionLabel(p);
-          });
-          var option = select.querySelector('option[value="' + saved.id + '"]');
-          if (!option) {
-            option = document.createElement('option');
-            option.value = saved.id;
-            select.appendChild(option);
-          }
-          option.textContent = optionLabel(saved);
-          if (select.options[0] && !select.options[0].value) select.options[0].textContent = 'не выбраны';
-          select.value = String(saved.id);
-          syncDeleteButton();
-          // «Сохранить» во всплывающем окне после успеха закрывает окно
-          dialog.close();
-        })
-        .catch(function () { toast(false, 'Нет связи — настройки не сохранены'); });
+      // «Сохранить» во всплывающем окне после успеха закрывает окно
+      savePreset(dialogForm.elements.namedItem('name').value,
+                 dialogForm.elements.namedItem('is_default').checked,
+                 function () { dialog.close(); });
     });
   }
 })();

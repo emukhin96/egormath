@@ -299,6 +299,12 @@ def _worksheet_form_context(request, form, worksheet=None, preset=None, presets=
     if worksheet:
         grade = worksheet_grade(worksheet)
         auto = f'{worksheet_subject(worksheet, grade)}{grade or ""}'
+        # «Свойства листка»: настройки, с которыми листок совпадает (шапка
+        # и префикс), сразу выбраны — их можно обновить одной кнопкой
+        if preset is None:
+            preset = next((p for p in presets if all(
+                (getattr(worksheet, field) or '') == (value or '')
+                for field, value in p.values().items())), None)
     return {'form': form, 'worksheet': worksheet, 'presets': presets,
             'presets_json': presets_json(presets), 'applied_preset': preset,
             'auto_pdf_prefix': auto}
