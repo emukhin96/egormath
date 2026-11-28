@@ -83,7 +83,7 @@ class WorksheetFilterOptionsTests(TestCase):
         Assignment.objects.create(worksheet=self.foreign, student=self.student,
                                   assigned_by=self.other_teacher)
         self.client.login(username='root', password='pass12345')
-        response = self.client.get(reverse('assignment_list'))
+        response = self.client.get(reverse('assignment_list'), {'owner': 'all'})
         self.assertCountEqual(option_ids(response), [self.issued.pk, self.foreign.pk])
         # Фильтр по владельцу сужает и список листков
         response = self.client.get(reverse('assignment_list'), {'owner': self.other_teacher.pk})

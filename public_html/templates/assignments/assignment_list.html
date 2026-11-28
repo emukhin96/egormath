@@ -58,10 +58,12 @@
       <div>
         <label for="assignment-owner">Владелец</label>
         <select name="owner" id="assignment-owner">
-          <option value="">Все владельцы</option>
-          {% for owner in owners %}
+          {# По умолчанию — свои работы; столбец «Владелец» — только во «Всех владельцах» #}
+          <option value="">Мои</option>
+          <option value="all"{% if filters.owner == 'all' %} selected{% endif %}>Все владельцы</option>
+          {% for owner in owners %}{% if owner.pk != request.user.pk %}
           <option value="{{ owner.pk }}"{% if filters.owner == owner.pk|stringformat:'s' %} selected{% endif %}>{{ owner.get_full_name|default:owner.username }}</option>
-          {% endfor %}
+          {% endif %}{% endfor %}
         </select>
       </div>
       {% endif %}
@@ -100,15 +102,15 @@
 <div class="card assignment-catalog">
   {% if worksheet_groups %}
   <div class="catalog-table-wrap"><table class="list assignment-sheet-table table-stack">
-    <thead><tr><th class="col-select"><input type="checkbox" data-bulk-all="assignment-bulk-form" title="Выбрать все работы на странице"></th><th>Работа</th>{% if request.user.is_superuser %}<th>Владелец</th>{% endif %}<th class="num">Ученики</th><th>Выдано, срок</th><th></th></tr></thead>
+    <thead><tr><th class="col-select"><input type="checkbox" data-bulk-all="assignment-bulk-form" title="Выбрать все работы на странице"></th><th>Работа</th>{% if show_owner %}<th>Владелец</th>{% endif %}<th class="num">Ученики</th><th>Выдано, срок</th><th></th></tr></thead>
     {# Секции по получателям: группа или ученик, свежие выдачи сверху (ревизия 03.11, Z2) #}
     {% for section in recipient_sections %}<tbody class="asg-section">
-    <tr class="asg-section-head"><th colspan="{% if request.user.is_superuser %}6{% else %}5{% endif %}" scope="rowgroup">{% if section.is_group %}<span class="asg-section-kind">Группа</span> {% endif %}{{ section.label }}</th></tr>
+    <tr class="asg-section-head"><th colspan="{% if show_owner %}6{% else %}5{% endif %}" scope="rowgroup">{% if section.is_group %}<span class="asg-section-kind">Группа</span> {% endif %}{{ section.label }}</th></tr>
     {% for group in section.rows %}<tr data-assignment-row data-title="{{ group.worksheet__title }}" data-recipients="{% for row in group.recipient_rows %}{% if row.assignment %}{% if group.kind == 'independent' %}{{ row.student.get_full_name|default:row.student.username }}{% if row.locked %} ({{ row.assignment.state|lower }}){% endif %}{% else %}{{ row.profile.user.get_full_name|default:row.profile.user.username }} ({{ row.assignment.get_status_display|lower }}){% endif %}, {% endif %}{% endfor %}">
       <td class="col-select"><input type="checkbox" class="row-select" name="ids" value="{{ group.key }}" form="assignment-bulk-form" title="Выбрать работу"></td>
       <td class="assignment-title-cell stack-primary"><a class="assignment-title" href="{% if group.progress_url %}{{ group.progress_url }}{% else %}{% url 'worksheet_progress' group.worksheet_id %}{% endif %}">{{ group.worksheet__title }}</a>
 {% if group.kind == "independent" %}<span class="cell-sub">{{ group.kind_label }}</span>{% endif %}</td>
-      {% if request.user.is_superuser %}<td data-label="Владелец">{% if group.worksheet__owner__first_name or group.worksheet__owner__last_name %}{{ group.worksheet__owner__first_name }} {{ group.worksheet__owner__last_name }}{% else %}{{ group.worksheet__owner__username }}{% endif %}</td>{% endif %}
+      {% if show_owner %}<td data-label="Владелец">{% if group.worksheet__owner__first_name or group.worksheet__owner__last_name %}{{ group.worksheet__owner__first_name }} {{ group.worksheet__owner__last_name }}{% else %}{{ group.worksheet__owner__username }}{% endif %}</td>{% endif %}
       <td class="num" data-label="Ученики"><strong>{{ group.students_total }}</strong>{% if group.submitted_total %}<a class="badge badge-submitted assignment-queue-chip" href="{% if group.progress_url %}{{ group.progress_url }}{% else %}{% url 'worksheet_progress' group.worksheet_id %}{% endif %}" title="Открыть проверку">{{ group.submitted_total }} на проверке</a>{% endif %}</td>
       <td data-label="Выдано">{{ group.last_assigned|date:'d.m.Y' }}{% if group.nearest_due %}<span class="cell-sub" title="Ближайший срок">срок {{ group.nearest_due|date:'d.m.Y H:i' }}</span>{% endif %}</td>
       <td class="row-actions"><details class="more-menu on-hover"><summary aria-label="Действия с работой" title="Действия с работой"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="3" cy="8" r="1.4"/><circle cx="8" cy="8" r="1.4"/><circle cx="13" cy="8" r="1.4"/></svg></summary><div class="more-menu-list">
