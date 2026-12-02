@@ -813,7 +813,6 @@ def _quick_entry_initials(request):
         'grade_level': prev.grade_level,
         'stars': prev.stars,
         'difficulty': prev.difficulty,
-        'columns': prev.columns,
     }
     source_initial = [
         {'source': ref.source_id, 'number': _next_number(ref.number)}

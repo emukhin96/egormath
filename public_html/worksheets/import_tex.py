@@ -433,7 +433,6 @@ def create_worksheet(parsed, owner, title='', overrides=None):
                     owner,
                     text_latex=data['text'],
                     stars=extra.get('stars', data['stars']),
-                    columns=data['columns'],
                     answer_latex=extra.get('answer', data['answer']),
                     solution_latex=extra.get('solution', data['solution']),
                     grade_level=extra.get('grade_level'))
@@ -450,6 +449,10 @@ def create_worksheet(parsed, owner, title='', overrides=None):
                 if data.get('images'):
                     missing_images.append(
                         {'task': task, 'files': data['images']})
+            # Колонки подпунктов — раскладка этого листка, а не свойство
+            # общей задачи: в другом листке (другая ширина, шрифт, две
+            # колонки листка) те же N столбцов налезали друг на друга.
             WorksheetItem.objects.create(
-                worksheet=worksheet, task=task, order=order)
+                worksheet=worksheet, task=task, order=order,
+                columns_override=data['columns'] or None)
     return worksheet, missing_images

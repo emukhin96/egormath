@@ -27,7 +27,7 @@ BLOCKS = {
     'answer_policy': ['full_answer_only'],
     'answer': ['author_answer_latex', 'answer_latex', 'author_answer_wrong'],
     'solution': ['author_solution_latex', 'solution_latex'],
-    'metadata': ['stars', 'columns'],
+    'metadata': ['stars'],
     'mask': ['answer_mask'],
 }
 StructureFormSet = inlineformset_factory(

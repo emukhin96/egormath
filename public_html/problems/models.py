@@ -334,6 +334,9 @@ class Task(models.Model):
     text_latex = models.TextField(
         'Условие (LaTeX)',
         help_text='Текст задачи в LaTeX, как для пакета egor')
+    # Колонки подпунктов задаются в листке (WorksheetItem.columns_override);
+    # у задач каталога всегда 0 — форма задачи и импорт поле не трогают
+    # (docs/TECH_DEBT.md № 3, 02.12.2026).
     columns = models.PositiveSmallIntegerField(
         'Колонки подпунктов', default=0,
         help_text='0 — подпункты одной колонкой; N — подпункты в N колонок')
