@@ -14,7 +14,7 @@ from problems.models import ExamItem, Source, Task, TaskImage, TaskSource, Topic
 from problems.rubricator import (GRADE_LEVEL_TO_CODE, set_grade_bands,
                                  set_task_exams, set_task_topics)
 
-from .import_tex import find_existing_task
+from .import_tex import _sheet_columns, find_existing_task
 from .models import Worksheet, WorksheetItem
 
 TOOLS = Path(__file__).resolve().parents[2] / 'tools'
@@ -334,7 +334,6 @@ def commit_draft(draft, owner, *, force=False):
                 owner,
                 text_latex=text,
                 stars=0,
-                columns=int(el.get('columns') or 0),
                 answer_latex=task_answer,
                 solution_latex=task_solution,
                 grade_level=grade_opt)
@@ -358,8 +357,10 @@ def commit_draft(draft, owner, *, force=False):
                     number=str(order // 10),
                     locator=locator,
                     source_path=[draft.get('rel_path') or key])
+        # Колонки подпунктов — у элемента листка, у задачи остаётся 0
         WorksheetItem.objects.create(
-            worksheet=worksheet, task=task, order=order)
+            worksheet=worksheet, task=task, order=order,
+            columns_override=_sheet_columns(int(el.get('columns') or 0), task))
     if worksheet_topics:
         worksheet.topics.add(*Topic.objects.filter(pk__in=worksheet_topics))
     draft['status'] = 'imported'

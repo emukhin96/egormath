@@ -333,6 +333,13 @@ def find_existing_task(text, subitems=(), user=None):
     return _known_signatures(user).get(_task_signature(text, subitems))
 
 
+def _sheet_columns(columns, task):
+    """Колонки элемента листка: число из .tex, а если у переиспользованной
+    задачи ещё осталось своё (до разового обнуления) — явный 0, чтобы оно
+    не протекло в этот листок."""
+    return columns if (columns or task.columns) else None
+
+
 def create_worksheet(parsed, owner, title='', overrides=None):
     """Создаёт листок с элементами; новые задачи сохраняются в базу.
 
@@ -433,7 +440,6 @@ def create_worksheet(parsed, owner, title='', overrides=None):
                     owner,
                     text_latex=data['text'],
                     stars=extra.get('stars', data['stars']),
-                    columns=data['columns'],
                     answer_latex=extra.get('answer', data['answer']),
                     solution_latex=extra.get('solution', data['solution']),
                     grade_level=extra.get('grade_level'))
@@ -450,6 +456,10 @@ def create_worksheet(parsed, owner, title='', overrides=None):
                 if data.get('images'):
                     missing_images.append(
                         {'task': task, 'files': data['images']})
+            # Колонки подпунктов — раскладка этого листка, а не свойство
+            # общей задачи: в другом листке (другая ширина, шрифт, две
+            # колонки листка) те же N столбцов налезали друг на друга.
             WorksheetItem.objects.create(
-                worksheet=worksheet, task=task, order=order)
+                worksheet=worksheet, task=task, order=order,
+                columns_override=_sheet_columns(data['columns'], task))
     return worksheet, missing_images

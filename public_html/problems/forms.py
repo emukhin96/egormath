@@ -34,7 +34,7 @@ class TaskForm(forms.ModelForm):
 
     class Meta:
         model = Task
-        fields = ['text_latex', 'columns',
+        fields = ['text_latex',
                   'answer_latex', 'solution_latex',
                   'author_answer_latex', 'author_solution_latex',
                   'grade_level', 'stars', 'difficulty', 'full_answer_only',
