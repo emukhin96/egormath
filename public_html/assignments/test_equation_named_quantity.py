@@ -55,6 +55,45 @@ class EquationNamedQuantityTests(SimpleTestCase):
                             ok=['2', r'\operatorname{arctg}\frac12'],
                             wrong=[r'\operatorname{arctg}2'])
 
+    def test_other_angle_with_the_same_function_value_is_not_ok(self):
+        # Значение функции угол не задаёт: отрицательный, тупой и сдвинутый
+        # на период угол — другой ответ (ревью #388), верна только главная
+        # ветвь обратной функции.
+        self.assertVerdicts(
+            r'{{equation: \cos\varphi = \frac{1}{4}}}',
+            ok=[r'\arccos\frac14'], wrong=[r'-\arccos\frac14'])
+        self.assertVerdicts(
+            r'{{equation: \cos\varphi = -\frac{1}{3}}}',
+            ok=[r'\arccos\left(-\frac13\right)'], wrong=[r'\arccos\frac13'])
+        # Ответ с \pi в уравнении не разбирается (\pi — буква): уходит
+        # учителю, но «верно» не получает.
+        self.assertVerdicts(
+            r'{{equation: \sin\varphi = \frac{\sqrt{6}}{3}}}',
+            ok=[r'\arcsin\frac{\sqrt6}{3}', r'\arccos\frac{\sqrt3}{3}'],
+            unknown=[r'\pi-\arcsin\frac{\sqrt6}{3}', r'2\pi+\arcsin\frac{\sqrt6}{3}'])
+        self.assertVerdicts(r'{{equation: \cos\varphi = \frac{1}{4}}}',
+                            unknown=[r'2\pi-\arccos\frac14'])
+        self.assertVerdicts(r'{{equation: \operatorname{ctg}\alpha = 2}}',
+                            unknown=[r'\operatorname{arctg}\frac12+\pi'])
+        self.assertVerdicts(r'{{equation: \mathrm{tg}\,\varphi = \sqrt{2}}}',
+                            ok=[r'\operatorname{arctg}\sqrt2'],
+                            unknown=[r'\operatorname{arctg}\sqrt2+\pi'])
+
+    def test_angle_branch_bounds(self):
+        # Сама проверка ветви — без разбора \pi: чтение угла есть только
+        # для угла из главной ветви обратной функции.
+        from .checks.mask import _angle_reading
+        cases = ((r'{{equation: \sin\varphi = \frac{1}{2}}}', r'\arcsin\frac12', True),
+                 (r'{{equation: \sin\varphi = \frac{1}{2}}}', r'4\arcsin\frac12', False),
+                 (r'{{equation: \cos\varphi = \frac{1}{2}}}', r'-\arccos\frac12', False),
+                 (r'{{equation: \cos\varphi = -\frac{1}{2}}}', r'2\arccos\frac12', True),
+                 (r'{{equation: \mathrm{tg}\,\varphi = 1}}', r'5\operatorname{arctg}1', False),
+                 (r'{{equation: \operatorname{ctg}\alpha = 1}}', r'-3\operatorname{arctg}1', False),
+                 (r'{{equation: \operatorname{ctg}\alpha = -1}}', r'3\operatorname{arctg}1', True))
+        for mask, value, has_reading in cases:
+            with self.subTest(mask=mask, value=value):
+                self.assertEqual(_angle_reading(self.slot(mask), value) is not None, has_reading)
+
     def test_unfilled_template_is_not_wrong(self):
         # Шаблон производной с пустыми ячейками из клавиатуры MathLive.
         self.assertVerdicts(

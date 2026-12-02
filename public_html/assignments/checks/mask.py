@@ -792,17 +792,28 @@ def equation_value(slot, value):
     return slot.reference.split('=', 1)[0].strip() + '=' + text
 
 
+# Главная ветвь обратной функции в долях π: значение функции угол не
+# задаёт (sin(π−a)=sin a, cos(−a)=cos a, tg(a+π)=tg a), и тупой угол вместо
+# острого — типичная ошибка, а не верный ответ. arcctg — школьный, (0; π).
+_ANGLE_BRANCH = {'sin': (-0.5, 0.5), 'cos': (0, 1), 'tan': (-0.5, 0.5), 'cot': (0, 1)}
+
+
 def _angle_reading(slot, value):
     """Сам угол вместо значения его функции: ``\\arccos\\frac14`` при эталоне
     ``\\cos\\varphi=\\frac14`` («найдите угол между прямыми», Смирнов 41524)
     читается как ``\\cos\\varphi=\\cos\\left(\\arccos\\frac14\\right)``.
-    Только для ответа с обратной функцией или ``\\pi``: число ``\\frac34``
-    — значение функции, а не угол в радианах. None — такого чтения нет."""
+    Только для ответа с обратной функцией: число ``\\frac34`` — значение
+    функции, а не угол в радианах. И только для угла из главной ветви
+    обратной функции (``_ANGLE_BRANCH``): ``-\\arccos\\frac14`` при
+    ``\\cos\\varphi=\\frac14`` — другой угол с тем же косинусом. Ответ с
+    ``\\pi`` сюда не доходит: в уравнении ``\\pi`` разбирается буквой, и
+    такой ответ остаётся учителю. None — такого чтения нет."""
+    import math
+
     from sympy import Symbol, acos, acot, asin, atan, pi
-    from sympy.functions.elementary.trigonometric import TrigonometricFunction
     lhs = slot.data.lhs
-    if (not isinstance(lhs, TrigonometricFunction) or len(lhs.args) != 1
-            or not isinstance(lhs.args[0], Symbol)):
+    branch = _ANGLE_BRANCH.get(type(lhs).__name__)
+    if branch is None or len(lhs.args) != 1 or not isinstance(lhs.args[0], Symbol):
         return None
     text = _bare_value(slot, value)
     if text is None:
@@ -816,7 +827,14 @@ def _angle_reading(slot, value):
         _, angle = expressions.parse(text)
     except Exception:  # noqa: BLE001
         return None
+    # pi — табличное значение: SymPy сразу считает arccos(1/2) = pi/3.
     if angle is None or not angle.has(asin, acos, atan, acot, pi):
+        return None
+    try:
+        size = float(angle.evalf())
+    except (TypeError, ValueError):
+        return None
+    if not branch[0] * math.pi - 1e-9 <= size <= branch[1] * math.pi + 1e-9:
         return None
     # Подстановка должна разобраться как та же функция от ответа ученика.
     if expr is None or expr != lhs.func(angle):
