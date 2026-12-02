@@ -1,4 +1,4 @@
-"""Колонки подпунктов — у элемента листка, а не у задачи (TECH_DEBT № 3).
+"""Колонки подпунктов — у элемента листка, а не у задачи (02.12.2026).
 
 У общей задачи колонки всегда 0: импорт .tex и корпуса авторских листков
 кладёт число колонок в WorksheetItem.columns_override, форма задачи поля
@@ -41,6 +41,18 @@ class ImportColumnsTests(TestCase):
         item = [i for i in again.ordered_items() if i.task_id][1]
         self.assertEqual(Task.objects.count(), 2)
         self.assertEqual((item.task.columns, item.columns_override), (0, 3))
+
+    def test_old_task_columns_do_not_leak_into_new_sheet(self):
+        # Задача из базы до разового обнуления: columns=3. В новом листке
+        # колонок нет — элемент получает явный 0, PDF одной колонкой.
+        create_worksheet(parse_tex(SAMPLE_TEX), owner=self.teacher)
+        Task.objects.filter(subitems__isnull=False).update(columns=3)
+        again, _ = create_worksheet(
+            parse_tex(SAMPLE_TEX.replace('\\task{2}{2}', '\\task{2}{0}')),
+            owner=self.teacher)
+        item = [i for i in again.ordered_items() if i.task_id][1]
+        self.assertEqual((item.task.columns, item.columns_override), (3, 0))
+        self.assertIn('\\task{2}{1}{', task_to_tex(item))
 
 
 class CorpusColumnsTests(TestCase):
