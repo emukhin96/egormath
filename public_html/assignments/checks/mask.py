@@ -725,6 +725,54 @@ def _number_needs_worker(slot, value):
 # Координаты: {{equation: x=2}} — обычно прямая (ось симметрии, ГМТ),
 # и голое «2» уравнением прямой не является.
 _LINE_VARIABLES = {'x', 'y'}
+# Выражение с координатой слева (\frac{1}{2}y = 1, xy = 4) — линия или
+# поверхность, а не имя величины.
+_COORDINATES = {'x', 'y', 'z'}
+# Имя угла в конце левой части: \sin\varphi, \mathrm{tg}\,\alpha, \cos A_{1}.
+_ANGLE_NAME_RE = re.compile(
+    r'(?:\\[A-Za-z]+|[A-Za-z])(?:_\{[^{}]*\}|_[A-Za-z0-9])?\s*$')
+
+
+def _named_quantity(lhs):
+    """Левая часть эталона — имя величины: буква (``\\alpha``, ``S``),
+    функция угла (``\\sin\\varphi``, ``\\mathrm{tg}\\,2\\alpha``), отрезок
+    или отношение (``AC``, ``\\frac{V_1}{V_2}``). Не имя: ``x``, ``y``,
+    любое выражение с координатой, суммы (``x+2y``, ``\\alpha+\\beta``),
+    числовой множитель (``2a``) и степени (``a^2``) — там голое число было
+    бы другим ответом, а не значением левой части."""
+    from sympy import Pow, Symbol
+    from sympy.functions.elementary.trigonometric import TrigonometricFunction
+    if isinstance(lhs, Symbol):
+        return lhs.name not in _LINE_VARIABLES
+    names = {symbol.name for symbol in lhs.free_symbols}
+    if not names or names & _COORDINATES:
+        return False
+    if isinstance(lhs, TrigonometricFunction):
+        return len(names) == 1
+    if lhs.is_Mul:
+        return all(isinstance(factor, Symbol)
+                   or isinstance(factor, Pow) and isinstance(factor.base, Symbol)
+                   and factor.exp == -1
+                   for factor in lhs.args)
+    return False
+
+
+def _bare_value(slot, value):
+    """Текст ответа, если это одно значение без «=» и букв при маске
+    «величина = число»; иначе None."""
+    from sympy import Expr
+    data = slot.data
+    text = (value or '').strip()
+    if (not text or '=' in text or data.rhs.free_symbols
+            or not _named_quantity(data.lhs)):
+        return None
+    try:
+        _, expr = expressions.parse(text)
+    except Exception:  # noqa: BLE001 — не разобрано, проверка как была
+        return None
+    if not isinstance(expr, Expr) or expr.free_symbols:
+        return None
+    return text
 
 
 def equation_value(slot, value):
@@ -732,28 +780,82 @@ def equation_value(slot, value):
 
     Поле ученика не показывает «α =», и одно значение — естественный ответ:
     ``\\arcsin\\frac{1}{\\sqrt3}`` при эталоне ``\\alpha=\\operatorname{arctg}
-    \\frac{1}{\\sqrt2}`` (Шабунин 16195), ``-6`` при ``a=-6``. Такой ответ
-    читается как «левая часть эталона = значение». Только если слева в
-    эталоне одна буква (не x и не y), справа нет переменных, а в ответе нет
-    «=» и букв: ``x+5`` при ``y=x+5`` остаётся «не проверено»."""
-    from sympy import Expr, Symbol
-    data = slot.data
-    text = (value or '').strip()
-    if (not text or '=' in text or not isinstance(data.lhs, Symbol)
-            or data.lhs.name in _LINE_VARIABLES or data.rhs.free_symbols):
-        return value
-    try:
-        _, expr = expressions.parse(text)
-    except Exception:  # noqa: BLE001 — не разобрано, проверка как была
-        return value
-    if not isinstance(expr, Expr) or expr.free_symbols:
+    \\frac{1}{\\sqrt2}`` (Шабунин 16195), ``-6`` при ``a=-6``,
+    ``\\frac{\\sqrt6}{3}`` при ``\\sin\\varphi=\\frac{\\sqrt6}{3}`` (Смирнов
+    42351), ``10`` при ``AC=10``. Такой ответ читается как «левая часть
+    эталона = значение». Только если слева в эталоне имя величины
+    (``_named_quantity``), справа нет переменных, а в ответе нет «=» и букв:
+    ``x+5`` при ``y=x+5`` остаётся «не проверено»."""
+    text = _bare_value(slot, value)
+    if text is None:
         return value
     return slot.reference.split('=', 1)[0].strip() + '=' + text
 
 
+def _angle_reading(slot, value):
+    """Сам угол вместо значения его функции: ``\\arccos\\frac14`` при эталоне
+    ``\\cos\\varphi=\\frac14`` («найдите угол между прямыми», Смирнов 41524)
+    читается как ``\\cos\\varphi=\\cos\\left(\\arccos\\frac14\\right)``.
+    Только для ответа с обратной функцией или ``\\pi``: число ``\\frac34``
+    — значение функции, а не угол в радианах. None — такого чтения нет."""
+    from sympy import Symbol, acos, acot, asin, atan, pi
+    from sympy.functions.elementary.trigonometric import TrigonometricFunction
+    lhs = slot.data.lhs
+    if (not isinstance(lhs, TrigonometricFunction) or len(lhs.args) != 1
+            or not isinstance(lhs.args[0], Symbol)):
+        return None
+    text = _bare_value(slot, value)
+    if text is None:
+        return None
+    left = slot.reference.split('=', 1)[0].strip()
+    applied, found = _ANGLE_NAME_RE.subn(lambda _: r'\left(' + text + r'\right)', left)
+    if not found:
+        return None
+    try:
+        _, expr = expressions.parse(applied)
+        _, angle = expressions.parse(text)
+    except Exception:  # noqa: BLE001
+        return None
+    if angle is None or not angle.has(asin, acos, atan, acot, pi):
+        return None
+    # Подстановка должна разобраться как та же функция от ответа ученика.
+    if expr is None or expr != lhs.func(angle):
+        return None
+    return left + '=' + applied
+
+
+def equation_readings(slot, value):
+    """Чтения ответа в слоте уравнения: сам ответ (или «левая часть =
+    значение») и, для функции угла, «функция от ответа»."""
+    readings = [equation_value(slot, value)]
+    angle = _angle_reading(slot, value)
+    if angle:
+        readings.append(angle)
+    return readings
+
+
 def _equation_needs_worker(slot, value):
-    return expressions.check_equation(equation_value(slot, value), slot.data,
-                                      strict=slot.strict_equation, numeric=False) is None
+    return any(expressions.check_equation(reading, slot.data, strict=slot.strict_equation,
+                                          numeric=False) is None
+               for reading in equation_readings(slot, value))
+
+
+def _check_equation(slot, value):
+    """Слот уравнения: верно, если верно хоть одно чтение ответа; неверно —
+    только если неверны все."""
+    results = []
+    for reading in equation_readings(slot, value):
+        result = expressions.check_equation(reading, slot.data, strict=slot.strict_equation,
+                                            numeric=False)
+        if result is None:
+            # Численное сравнение — в вычислителе: там зафиксированы зерно
+            # SymPy и PYTHONHASHSEED, а время ограничено.
+            result = formulas.check(reading, formulas.FormulaSpec(
+                slot.reference, False, 'equation', strict=slot.strict_equation))
+        if result == OK:
+            return OK
+        results.append(result)
+    return WRONG if all(result == WRONG for result in results) else UNKNOWN
 
 
 def check_slot(slot, value):
@@ -853,15 +955,7 @@ def _check_slot(slot, value):
     if kind in (EXPRESSION, EXPRESSIONS, SIMPLIFY, FACTOR):
         return formulas.check(value, slot.data, multiple=kind == EXPRESSIONS)
     if kind == EQUATION:
-        value = equation_value(slot, value)
-        result = expressions.check_equation(value, slot.data, strict=slot.strict_equation,
-                                            numeric=False)
-        if result is None:
-            # Численное сравнение — в вычислителе: там зафиксированы зерно
-            # SymPy и PYTHONHASHSEED, а время ограничено.
-            result = formulas.check(value, formulas.FormulaSpec(
-                slot.reference, False, 'equation', strict=slot.strict_equation))
-        return result
+        return _check_equation(slot, value)
     if kind == ORDER:
         order = _parse_order_value(value, len(slot.items))
         if order is None:

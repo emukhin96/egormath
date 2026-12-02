@@ -122,10 +122,17 @@ def web_answer(text):
     return _web_answer(str(text) if text else '')
 
 
+# Пустая ячейка шаблона MathLive (производная, интеграл, дробь из клавиатуры,
+# которую ученик не заполнил): KaTeX команды \placeholder не знает и выводит
+# её красным кодом — показываем пустой квадрат, как в поле ввода.
+_PLACEHOLDER_RE = re.compile(r'\\placeholder(?![A-Za-z])(?:\[[^\]]*\])?(?:\{[^{}]*\})?')
+
+
 # Нормализация ответа — чистые строковые функции, результат по тому же
 # тексту одинаков; кэш в процессе — как у problems.web_tex.tex_to_web_html.
 @lru_cache(maxsize=4096)
 def _web_answer(text):
+    text = _PLACEHOLDER_RE.sub(r'\\square{}', text)
     # Рисунки выводит шаблон. Убираем ссылки до OCR-нормализации, иначе
     # ссылка после неравенства может ошибочно попасть внутрь формулы.
     text, pictures = TASKPIC_NUM_RE.subn('', text)
