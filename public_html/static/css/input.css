@@ -388,11 +388,14 @@
   .live-legend b.live-copy { color: #7c3aed; }
   /* Окна карты ответов «задача» и «задача у ученика» (макеты D_TaskView,
      D_AnswerView): шапка и тело на одной сетке, правая колонка 320px —
-     кнопки соседних учеников над ней той же ширины */
+     кнопки соседних учеников над ней той же ширины и по тем же краям.
+     Крестик окна стоит в поле диалога выше кнопок (они прижаты к низу
+     шапки), поэтому шапку от него отодвигать не нужно — кроме одной
+     колонки на узком экране, где под крестик уходит конец заголовка. */
   #progress-dialog.progress-window { width: min(1040px, calc(100vw - 32px)); max-width: none; padding: 20px 24px; }
   .progress-window-close { position: absolute; top: 12px; right: 12px; }
   .tw-head, .tw-body { display: grid; grid-template-columns: minmax(0, 1fr) 320px; column-gap: 24px; }
-  .tw-head { align-items: end; row-gap: var(--space-3); margin: 0 40px var(--space-4) 0; }
+  .tw-head { align-items: end; row-gap: var(--space-3); margin: 0 0 var(--space-4); }
   .tw-heading { display: flex; flex-direction: column; gap: var(--space-1); min-width: 0; }
   .tw-kicker, .tw-label { font-size: var(--fs-sm); font-weight: 600; color: var(--muted); }
   .tw-title { margin: 0; font-size: var(--fs-h1); font-weight: 700; letter-spacing: -0.01em; }
@@ -435,6 +438,7 @@
   @media (max-width: 760px) {
     #progress-dialog.progress-window { padding: 16px; }
     .tw-head, .tw-body { grid-template-columns: minmax(0, 1fr); }
+    .tw-heading { padding-right: 32px; }
   }
   /* «Задача у класса» (макет D_Task): шапка и тело на одной сетке, правая
      колонка 360px — кнопка «Показать классу без имён» над ней той же ширины */
@@ -4783,15 +4787,17 @@
     white-space: nowrap;
   }
 
+  /* Значение слота без подчёркивания: строчная черта не знает высоты
+     формулы и перечёркивала дроби. Вердикт слота — цветом значения,
+     вердикт ответа целиком всегда есть рядом (✓/×, бейдж, группа). */
   .mask-value {
     font-weight: 600;
     padding: 0 4px;
-    border-bottom: 2px solid var(--muted);
   }
 
-  .mask-value[data-status='ok'] { border-bottom-color: #218739; }
+  .mask-value[data-status='ok'] { color: var(--ok); }
   .mask-value[data-status='wrong'],
-  .mask-value[data-status='format'] { border-bottom-color: #c53030; }
+  .mask-value[data-status='format'] { color: var(--err); }
 
   .review-answer-row {
     display: flex;
