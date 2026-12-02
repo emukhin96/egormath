@@ -168,7 +168,8 @@ def task_family_keys(task_ids):
     (``Task.analog_families``, в т.ч. вручную созданные аналоги) — плюс
     автоопределение по ``TaskSource`` теми же правилами, что и
     ``discover_families``: варианты работ (``VARIANT_RULES``) и «прототип
-    N.N» банка. Локальная копия (``variant_of``) наследует признаки
+    N.N» банка, кроме отвязанных редактором (``FamilyExclusion``).
+    Локальная копия (``variant_of``) наследует признаки
     исходной задачи, как ``compact._families``. Подборочные рубрики без
     синхронизации не просматриваем: это полный проход по каталогу.
     """
@@ -188,6 +189,11 @@ def task_family_keys(task_ids):
             identity = bank_identity(ref.source_id, path, locator)
             if identity:
                 own[ref.task_id].add(identity[0])
+    # Отвязанные редактором от семьи (FamilyExclusion) по локатору в неё
+    # не возвращаются — как и в ``sync_families``.
+    for task_id, key in FamilyExclusion.objects.filter(task_id__in=lookup).values_list(
+            'task_id', 'family__key'):
+        own[task_id].discard(key)
     keys = defaultdict(set)
     for pk in ids:
         found = own.get(pk, set()) | own.get(origins.get(pk), set())
