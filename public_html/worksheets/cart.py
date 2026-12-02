@@ -334,14 +334,15 @@ def cart_to_independent(request):
             if existing and work_id.isdigit() else None)
     if existing and work is None:
         raise Http404
-    tasks = Task.objects.in_bulk(ids)
+    # Задача, ставшая невидимой после добавления в корзину, пропускается
+    tasks = cart_tasks(request.user).in_bulk(ids)
     ordered = [tasks[pk] for pk in ids if pk in tasks]
     try:
         with transaction.atomic():
             if work is None:
                 title = (request.POST.get('title') or '').strip()[:190] or NEW_WORK_TITLE
                 work = Work.objects.create(owner=request.user, title=title)
-            created, skipped = add_tasks(
+            created, extended, skipped = add_tasks(
                 work, ordered, group_similar=request.POST.get('group_similar') == '1')
     except WorkError as error:
         messages.error(request, str(error))
@@ -351,13 +352,17 @@ def cart_to_independent(request):
     if created:
         parts.append(f'Добавлено {len(created)} '
                      f'{plural_ru(len(created), "номер,номера,номеров")} из корзины')
+    if extended:
+        # Аналог задачи, которая уже стоит в номере, — вариант этого номера
+        parts.append(('вариантами в имеющиеся номера: ' if created
+                      else 'Добавлено из корзины вариантами в имеющиеся номера: ') + str(len(extended)))
     if skipped:
         parts.append(f'пропущено {skipped}: уже есть в самостоятельной')
-    if created:
+    if created or extended:
         messages.success(request, '; '.join(parts) + '.')
     else:
         messages.info(request, 'Новых номеров нет — ' + '; '.join(parts or ['корзина пуста']) + '.')
-    if created:
-        # Подсветку новых номеров edit покажет один раз (см. views.edit)
-        request.session[f'iw_new_positions_{work.pk}'] = created
+    if created or extended:
+        # Подсветку новых и пополненных номеров edit покажет один раз (см. views.edit)
+        request.session[f'iw_new_positions_{work.pk}'] = created + sorted(set(extended))
     return redirect('independentworks:edit', pk=work.pk)

@@ -4,7 +4,10 @@
 ``services.add_candidate``: блок связанных задач занимает подряд идущие
 номера. С ``group_similar`` задачи одной семьи аналогов
 (``analogs.similar_groups``) становятся кандидатами одного номера — в
-порядке первого появления в корзине. Задачи, уже использованные в
+порядке первого появления в корзине, а аналог задачи, которая уже стоит
+в номере самостоятельной, становится вариантом этого номера (первого по
+порядку), а не новым номером. Номера общих блоков так не пополняются.
+Задачи, уже использованные в
 самостоятельной, пропускаются (``pool.validate_selection``). Разное число
 подпунктов в одном номере — штатное предупреждение конструктора, не
 ошибка.
@@ -20,6 +23,20 @@ from .pool import validate_selection
 from .services import WorkError, add_candidate
 
 
+def _existing_numbers(work):
+    """Задачи номеров без блоков: ``[(номер, [id задач])]`` по порядку."""
+    numbers = {}
+    for position_id, task_id, block_id in (
+            work.positions.values_list('pk', 'candidates__task_id', 'candidates__task__block_id')
+            .order_by('order', 'pk', 'candidates__pk')):
+        numbers.setdefault(position_id, [])
+        if block_id:
+            numbers[position_id] = None
+        elif task_id and numbers[position_id] is not None:
+            numbers[position_id].append(task_id)
+    return [(pk, ids) for pk, ids in numbers.items() if ids]
+
+
 def _already_used(work, task):
     try:
         validate_selection(Position(work=work), task, [])
@@ -30,11 +47,25 @@ def _already_used(work, task):
 
 @transaction.atomic
 def add_tasks(work, tasks, group_similar=True):
-    """Добавляет задачи в конец ``work``; возвращает (id новых номеров, пропущено)."""
+    """Добавляет задачи в ``work``.
+
+    Возвращает ``(id новых номеров, id прежних номеров — по одному на
+    каждую задачу, ставшую там вариантом, пропущено)``.
+    """
     Work.objects.select_for_update().get(pk=work.pk)
     before = set(work.positions.values_list('pk', flat=True))
-    groups = similar_groups(t.pk for t in tasks if not t.block_id) if group_similar else {}
     group_positions = {}
+    groups = {}
+    if group_similar:
+        existing = _existing_numbers(work)
+        groups = similar_groups([pk for _, ids in existing for pk in ids]
+                                + [t.pk for t in tasks if not t.block_id])
+        positions = {p.pk: p for p in work.positions.filter(pk__in=[pk for pk, _ in existing])}
+        for position_id, ids in existing:
+            for pk in ids:
+                if pk in groups:
+                    group_positions.setdefault(groups[pk], positions[position_id])
+    extended = []
     seen_blocks = set()
     skipped = 0
 
@@ -62,10 +93,12 @@ def add_tasks(work, tasks, group_similar=True):
         group = groups.get(task.pk)
         if group is not None and group in group_positions:
             add_candidate(group_positions[group], task)
+            if group_positions[group].pk in before:
+                extended.append(group_positions[group].pk)
             continue
         position = new_position()
         add_candidate(position, task)
         if group is not None:
             group_positions[group] = position
     created = [pk for pk in work.positions.values_list('pk', flat=True) if pk not in before]
-    return created, skipped
+    return created, extended, skipped
