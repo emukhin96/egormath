@@ -34,27 +34,7 @@
     </div>
     {% for variant in variants %}
     <div class="pv-variant" data-preview-variant="{{ variant.number }}"{% if not forloop.first %} hidden{% endif %}>
-      {% for row in variant.rows %}
-      {% for note in row.notes %}<div class="pv-note math-content">{{ note|web_text }}</div>{% endfor %}
-      {# Общее условие и подпункты одного номера — одна группа без разделителей, как у ученика #}
-      {% if row.group_start %}<div class="pv-group">{% endif %}
-      <article class="pv-point" data-task-png-root>
-        <div class="pv-point-body">
-          <div class="task-png-corner">{% include 'includes/task_png_button.html' %}</div>
-          <div data-task-png-content>{% include 'assignments/_point_content.html' %}</div>
-          {% if row.repeated %}<p class="msg msg-warning">Задание {{ row.point.label }} уже выдавалось в предыдущих попытках.</p>{% endif %}
-          {% if row.fragments %}<div class="pv-mask">{% include 'assignments/_mask.html' with fragments=row.fragments editable=True show_checks=False %}<span class="helptext">Пробный ввод не сохраняется.</span></div>
-          {% else %}<p class="helptext">{% if run.allow_photos %}Фото решения, проверяете вы.{% else %}Задание без электронного ввода ответа.{% endif %}</p>{% endif %}
-        </div>
-        <div class="pv-reference">
-          <span class="tw-label">Ответ</span>
-          <div class="math-content">{{ row.reference|default:'—'|web_answer }}</div>
-          {% include 'problems/_task_images.html' with images=row.reference_images %}
-          {% if row.solution %}<details class="tw-solution"><summary>Решение</summary><div class="math-content">{{ row.solution|web_text }}</div></details>{% endif %}
-        </div>
-      </article>
-      {% if row.group_end %}</div>{% endif %}
-      {% endfor %}
+      {% include 'independentworks/_variant_rows.html' with trial=True %}
       {% for note in variant.tail_notes %}<div class="pv-note math-content">{{ note|web_text }}</div>{% endfor %}
     </div>
     {% endfor %}

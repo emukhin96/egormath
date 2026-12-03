@@ -2,6 +2,7 @@
 import io
 from datetime import datetime
 import json
+import re
 import uuid
 from functools import wraps
 from django.conf import settings
@@ -605,7 +606,7 @@ def preview_context(run):
             rows[-1]['reference_images'] = [{'url': reverse('independentworks:preview_asset', args=[run.pk, vi, pi, ai]), 'filename': asset['name'], 'is_pdf': asset['name'].lower().endswith('.pdf')} for ai, asset in enumerate(snapshot.get('assets', []), 1) if set(asset['audiences']) & {'answer', 'solution'}]
             rows[-1]['repeated'] = point['source_key'] in run.plan['repeats']
             visited.add(point['position'])
-        group_point_rows(rows)
+        group_point_rows(attach_tasks(rows))
         variants.append({'number': vi, 'rows': rows,
             'tail_notes': [n['text'] for n in run.plan['notes'] if n['before'] > max(visited, default=0)]})
     return {'run': run, 'variants': variants, 'recipients': [(pk, names.get(pk, pk), num) for pk, num in run.plan['students'].items()]}
@@ -638,6 +639,18 @@ def preview(request, pk):
         messages.success(request, 'Распределение сохранено')
         return redirect('independentworks:preview', pk=pk)
     return render(request, 'independentworks/preview.html', preview_context(run))
+
+
+@enabled
+@teacher_required
+def run_variants(request, pk):
+    """Варианты выданной работы целиком: условия, ответы и решения, у каждого
+    задания — открыть задачу, в корзину, картинкой. Та же разметка, что
+    «Перед выдачей» (preview.html, _variants.html), без распределения."""
+    run = teacher_run(request, pk)
+    if not run.issued_at:
+        return redirect('independentworks:preview', pk=pk)
+    return render(request, 'independentworks/variants.html', preview_context(run))
 
 
 @enabled
@@ -682,6 +695,29 @@ def group_point_rows(rows):
         previous = key
     for index, row in enumerate(rows):
         row['group_end'] = index == len(rows) - 1 or rows[index + 1]['group_start']
+    return rows
+
+
+def point_task_id(point):
+    """Номер задачи каталога, из которой взят пункт выдачи: ключ кандидата
+    «t<pk>:<подпункты>» (services.candidate_data). Пункт хранит только снимок
+    условия, поэтому окну задания, хронологии и вариантам задача нужна
+    отдельно — для панели действий учителя (includes/task_actions.html)."""
+    for key in ((point['candidate_key'], point['source_key']) if isinstance(point, dict)
+                else (point.candidate_key, point.source_key)):
+        match = re.match(r't(\d+)(?::|$)', key or '')
+        if match:
+            return int(match.group(1))
+    return None
+
+
+def attach_tasks(rows):
+    """row['task'] — задача пункта одним запросом на все строки; удалённой
+    задачи нет — панель действий у такой строки не рисуется."""
+    ids = [point_task_id(row['point']) for row in rows]
+    tasks = Task.objects.in_bulk({pk for pk in ids if pk})
+    for row, pk in zip(rows, ids):
+        row['task'] = tasks.get(pk)
     return rows
 
 

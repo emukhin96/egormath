@@ -1,0 +1,28 @@
+{% load task_extras %}{% comment %}
+Задания одного варианта самостоятельной: условие, ответ и решение (их видит
+только учитель), у задания — панель действий (открыть задачу, в корзину,
+картинкой). Общая часть «Перед выдачей» (preview.html, trial=True — пробный
+ввод по маске) и «Вариантов» выданной работы (variants.html).
+{% endcomment %}
+{% for row in variant.rows %}
+{% for note in row.notes %}<div class="pv-note math-content">{{ note|web_text }}</div>{% endfor %}
+{# Общее условие и подпункты одного номера — одна группа без разделителей, как у ученика #}
+{% if row.group_start %}<div class="pv-group">{% endif %}
+<article class="pv-point" data-task-png-root>
+  <div class="pv-point-body">
+    {# Открыть задачу, в корзину, картинкой — общая панель; задача удалена — только картинкой #}
+    <div class="task-actions-corner">{% if row.task %}{% include 'includes/task_actions.html' with task=row.task compact=True %}{% else %}{% include 'includes/task_png_button.html' %}{% endif %}</div>
+    <div data-task-png-content>{% include 'assignments/_point_content.html' %}</div>
+    {% if row.repeated %}<p class="msg msg-warning">Задание {{ row.point.label }} уже выдавалось в предыдущих попытках.</p>{% endif %}
+    {% if row.fragments and trial %}<div class="pv-mask">{% include 'assignments/_mask.html' with fragments=row.fragments editable=True show_checks=False %}<span class="helptext">Пробный ввод не сохраняется.</span></div>
+    {% elif not row.fragments %}<p class="helptext">{% if run.allow_photos %}Фото решения, проверяете вы.{% else %}Задание без электронного ввода ответа.{% endif %}</p>{% endif %}
+  </div>
+  <div class="pv-reference">
+    <span class="tw-label">Ответ</span>
+    <div class="math-content">{{ row.reference|default:'—'|web_answer }}</div>
+    {% include 'problems/_task_images.html' with images=row.reference_images %}
+    {% if row.solution %}<details class="tw-solution"><summary>Решение</summary><div class="math-content">{{ row.solution|web_text }}</div></details>{% endif %}
+  </div>
+</article>
+{% if row.group_end %}</div>{% endif %}
+{% endfor %}

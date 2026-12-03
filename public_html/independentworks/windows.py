@@ -13,7 +13,7 @@ from assignments.models import Review
 from assignments.windows import grade_caption, reference_fragments, task_copies
 from .models import Point
 from . import services as svc
-from .views import enabled, own_attempt, point_rows
+from .views import attach_tasks, enabled, own_attempt, point_rows
 
 
 def _name(attempt):
@@ -59,7 +59,7 @@ def point_window(request, pk, point_id):
     index = next((n for n, r in enumerate(rows) if r['point'].pk == point_id), None)
     if index is None:
         raise Http404
-    row = rows[index]
+    row = attach_tasks([rows[index]])[0]
     row['number'] = row['point'].label  # подпись шкалы оценок (_grade_scale.html)
     point, answer = row['point'], row['answer']
     spec = parse_mask(point.snapshot['mask'])

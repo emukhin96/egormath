@@ -25,6 +25,7 @@ urlpatterns = [
     path('run/<int:pk>/preview/', views.preview, name='preview'),
     path('run/<int:pk>/preview/<int:variant>/<int:point>/<int:asset>/', views.preview_asset, name='preview_asset'),
     path('run/<int:pk>/issue/', views.issue_run, name='issue'),
+    path('run/<int:pk>/variants/', views.run_variants, name='variants'),
     path('run/<int:pk>/progress/', views.progress, name='progress'),
     path('run/<int:pk>/add-students/', views.add_students, name='add_students'),
     path('run/<int:pk>/recipients/', views.recipients, name='recipients'),
