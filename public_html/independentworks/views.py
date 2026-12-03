@@ -641,16 +641,53 @@ def preview(request, pk):
     return render(request, 'independentworks/preview.html', preview_context(run))
 
 
+def issued_variants_context(run):
+    """Варианты выданной работы — из выданных пунктов (Variant → Point), как их
+    получили ученики: снимок условия, ответа и решения и копии картинок
+    (Asset), а не черновик run.plan, где картинки — живые файлы каталога."""
+    variants = []
+    for variant in run.variants.prefetch_related('points__assets'):
+        visited, rows = set(), []
+        for point in variant.points.all():
+            snapshot, assets = point.snapshot, list(point.assets.all())
+
+            def images(test):
+                return [{'url': reverse('independentworks:run_asset', args=[run.pk, a.pk]), 'filename': a.name,
+                         'is_pdf': a.name.lower().endswith('.pdf')} for a in assets if test(set(a.audiences))]
+            rows.append({'point': point, 'common': snapshot.get('common', ''), 'text': snapshot['text'],
+                         'notes': [n['text'] for n in variant.notes if n['before'] == point.position] if point.position not in visited else [],
+                         'content_images': images(lambda a: 'statement' in a),
+                         'reference_images': images(lambda a: bool(a & {'answer', 'solution'})),
+                         'reference': snapshot['answer'], 'solution': snapshot['solution'],
+                         # Пробного ввода здесь нет: признак маски нужен только подсказке «Фото решения»
+                         'fragments': parse_mask(snapshot['mask']).is_valid})
+            visited.add(point.position)
+        group_point_rows(attach_tasks(rows))
+        variants.append({'number': variant.number, 'rows': rows,
+                         'tail_notes': [n['text'] for n in variant.notes if n['before'] > max(visited, default=0)]})
+    return {'run': run, 'variants': variants}
+
+
 @enabled
 @teacher_required
 def run_variants(request, pk):
     """Варианты выданной работы целиком: условия, ответы и решения, у каждого
-    задания — открыть задачу, в корзину, картинкой. Та же разметка, что
-    «Перед выдачей» (preview.html, _variants.html), без распределения."""
+    задания — открыть задачу, в корзину, картинкой. Те же строки, что
+    «Перед выдачей» (_variant_rows.html), без пробного ввода и распределения."""
     run = teacher_run(request, pk)
     if not run.issued_at:
         return redirect('independentworks:preview', pk=pk)
-    return render(request, 'independentworks/variants.html', preview_context(run))
+    return render(request, 'independentworks/variants.html', issued_variants_context(run))
+
+
+@enabled
+@teacher_required
+def run_asset(request, pk, asset_id):
+    """Картинка выданного пункта для страницы «Варианты» — копия, сохранённая
+    при выдаче, без привязки к попытке ученика."""
+    run = teacher_run(request, pk)
+    asset = get_object_or_404(Asset, pk=asset_id, point__variant__run=run)
+    return FileResponse(asset.file.open('rb'), filename=asset.name)
 
 
 @enabled

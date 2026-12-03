@@ -1,9 +1,13 @@
 """Панель действий задачи (includes/task_actions.html) на экранах
 самостоятельной: окно задания, работа ученика, «Перед выдачей» и «Варианты»
 выданной работы — открыть задачу, в корзину, картинкой."""
+import io
+import tempfile
+from django.core.files.base import ContentFile
 from django.test import TestCase, override_settings
 from django.urls import reverse
-from problems.models import Task
+from PIL import Image
+from problems.models import Task, TaskImage
 from problems.tests import make_invited_teacher, make_student, make_teacher
 from .models import Work, Position, Candidate, Point
 from .views import point_task_id
@@ -77,6 +81,29 @@ class IndependentTaskActionsTests(TestCase):
         self.assertContains(response, 'data-task-actions', count=2 * variants)
         self.assertNotContains(response, 'Пробный ввод')
         self.assertNotContains(response, '·')
+
+    def test_variants_page_uses_issued_assets(self):
+        """Картинка выданного пункта — копия из Asset: удаление рисунка в
+        каталоге после выдачи страницу «Варианты» не ломает."""
+        with tempfile.TemporaryDirectory() as directory, override_settings(MEDIA_ROOT=directory):
+            stream = io.BytesIO()
+            Image.new('RGB', (10, 10)).save(stream, 'PNG')
+            image = TaskImage.objects.create(task=self.tasks[0], image=ContentFile(stream.getvalue(), name='pic.png'))
+            self.tasks[0].text_latex += r' \taskpic{1}'
+            self.tasks[0].save()
+            self.run = svc.prepare(self.work, self.teacher, [s.pk for s in self.students])
+            self.issue()
+            image.image.storage.delete(image.image.name)
+            image.delete()
+            response = self.client.get(reverse('independentworks:variants', args=[self.run.pk]))
+            asset = self.run.variants.first().points.get(position=1).assets.get()
+            url = reverse('independentworks:run_asset', args=[self.run.pk, asset.pk])
+            self.assertContains(response, url)
+            self.assertNotContains(response, '/preview/')
+            file = self.client.get(url)
+            self.assertEqual(file.status_code, 200)
+            b''.join(file.streaming_content)
+            file.close()
 
     def test_variants_page_hidden_from_other_teacher(self):
         self.issue()
