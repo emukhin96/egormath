@@ -31,7 +31,8 @@ class AttemptPageTests(TestCase):
         response = self.client.get(self.url)
         self.assertContains(response, 'class="tl-head"')
         self.assertContains(response, f'<h1>{self.student.get_full_name()}')
-        self.assertContains(response, 'вариант 1, 40 мин; начал')
+        # «вариант N» — ссылка на условия и ответы всех вариантов выдачи
+        self.assertContains(response, '#variant-1" title="Условия и ответы всех вариантов">вариант 1</a>, 40 мин; начал')
         self.assertContains(response, 'решает, до')
         self.assertContains(response, 'Начал работу')
         self.assertContains(response, 'class="tl-row', count=3)  # заголовок и два задания
