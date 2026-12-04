@@ -227,6 +227,11 @@ _DIFFERENCE_RE = re.compile(
     r'(?:\\setminus|\\backslash|∖)\s*(\{.*\})$', re.I)
 
 
+_BRACKET_WORDS = {'lbrack': '[', 'rbrack': ']',
+                  'lbrace': r'\{', 'rbrace': r'\}'}
+_BRACKET_WORDS_RE = re.compile(r'\\(lbrack|rbrack|lbrace|rbrace)(?![A-Za-z])\s*')
+
+
 def _collection_text(text):
     """Сохранить разделители явного множества до десятичной нормализации.
 
@@ -238,6 +243,9 @@ def _collection_text(text):
         return None
     for command in (r'\left', r'\right', r'\displaystyle'):
         text = text.replace(command, '')
+    # Скобки словами: так их пишет экранная клавиатура MathLive (Shift на
+    # «)» даёт \rbrack, «{ }» — \lbrace…\rbrace).
+    text = _BRACKET_WORDS_RE.sub(lambda m: _BRACKET_WORDS[m.group(1)], text)
     for command in (r'\,', r'\;', r'\:', r'\!', r'\ ', '~'):
         text = text.replace(command, ' ')
     # \quad/\qquad между частями ответа — тоже пробел.

@@ -195,11 +195,51 @@
     });
   }
 
+  /* Вкладка экранной клавиатуры для слота «промежуток»: всё, что нужно
+     для записи «(-∞; -5) ∪ [1; 4)», на одном экране — скобки обоих видов,
+     «;», ∪, ±∞, ∅ — без переключения вкладок «123» / «∞≠∈». Скобки и «;»
+     нажимают клавишу (key), как с физической клавиатуры: smart-fence
+     закрывает «(» любой скобкой, а в значении остаётся «]», а не \rbrack. */
+  var INTERVAL_LAYOUT = {
+    label: '(;]',
+    tooltip: 'Промежутки',
+    rows: [
+      ['[7]', '[8]', '[9]', '[separator-5]',
+       {label: '(', key: '('}, {label: ')', key: ')'},
+       {label: '[', key: '['}, {label: ']', key: ']'},
+       '[separator-5]', {label: '[backspace]', width: 1}],
+      ['[4]', '[5]', '[6]', '[separator-5]',
+       {label: ';', key: ';'}, {latex: '\\cup'},
+       {latex: '-\\infty'}, {latex: '+\\infty'},
+       '[separator-5]', {latex: '\\varnothing'}],
+      ['[1]', '[2]', '[3]', '[separator-5]',
+       {latex: '\\frac{#@}{#?}', class: 'small'}, {latex: '\\sqrt{#0}'},
+       {latex: '\\pi'}, {latex: '\\{#0\\}', class: 'small'},
+       '[separator-5]', {latex: '\\mathbb{R}'}],
+      ['[0]', {label: ',', latex: '{,}'}, '[-]', '[separator-5]',
+       '[+]', {label: '[left]', width: 1.5}, {label: '[right]', width: 1.5},
+       '[separator-5]', {label: '[action]', width: 1}],
+    ],
+  };
+  var keyboardMode = 'default';
+
+  /* Набор вкладок общий для всей страницы — переключаем при фокусе поля:
+     у промежутков «(;]» первой, у остальных формул — стандартный. */
+  function chooseLayouts(field, keyboard) {
+    var mode = field.dataset.keyboard === 'intervals' ? 'intervals' : 'default';
+    if (mode === keyboardMode) return;
+    keyboardMode = mode;
+    keyboard.layouts = mode === 'intervals'
+      ? [INTERVAL_LAYOUT, 'numeric', 'symbols', 'alphabetic', 'greek']
+      : 'default';
+  }
+
   // Клавиатура принадлежит окну с активным полем, иначе native dialog
   // оставляет её под модальным слоем независимо от z-index.
   document.addEventListener('focusin', function(e) {
     if (!e.target.matches('math-field') || !window.mathVirtualKeyboard) return;
     var modal=e.target.closest('dialog[open]'), keyboard=window.mathVirtualKeyboard;
+    chooseLayouts(e.target, keyboard);
     if(modal){
       var host=modal.querySelector('[data-mask-keyboard]');
       if(!host){host=document.createElement('div');host.dataset.maskKeyboard='1';host.style.position='relative';modal.appendChild(host);}

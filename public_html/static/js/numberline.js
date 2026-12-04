@@ -79,6 +79,9 @@
   /* Текст → список промежутков {lo, hi, lc, rc} или null, если не разобрано */
   function parse(text) {
     text = (text || '').replace(/\$/g, '').replace(/\\left|\\right/g, '')
+      /* скобки словами — так их пишет экранная клавиатура MathLive */
+      .replace(/\\lbrack(?![a-zA-Z])\s*/g, '[').replace(/\\rbrack(?![a-zA-Z])\s*/g, ']')
+      .replace(/\\lbrace(?![a-zA-Z])\s*/g, '\\{').replace(/\\rbrace(?![a-zA-Z])\s*/g, '\\}')
       .replace(/\\cup/g, '∪')
       .replace(/\\le(?:q|qslant)?\b/g, '<=').replace(/\\ge(?:q|qslant)?\b/g, '>=')
       .replace(/≤/g, '<=').replace(/≥/g, '>=').replace(/^\s*[a-zA-Zа-яА-Я]\s*(?:\\in|∈)\s*/, '')
