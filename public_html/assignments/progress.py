@@ -118,7 +118,8 @@ def task_attempts(request, pk, task_id):
     detail = None
     if selected_point is not None or not selected:
         detail = point_progress(row['submission'], selected_point or item.task,
-                                is_part=selected_point is not None, enabled=not item.task.full_answer_only, with_fragments=True)
+                                is_part=selected_point is not None, enabled=not item.task.full_answer_only, with_fragments=True,
+                                task=item.task)
         row['attempt_history'] = detail['history']
         row['legacy_attempts'] = 0
     response = render(request, 'assignments/_progress_detail.html', {
@@ -163,7 +164,7 @@ def progress_people(groups_of_points, assignments, boards=None):
             has_board = item.task_id in boards.get(assignment.pk, ())
             for position, column in enumerate(group['columns']):
                 point = point_progress(sub, column['owner'], is_part=column['is_part'],
-                                       enabled=not item.task.full_answer_only)
+                                       enabled=not item.task.full_answer_only, task=item.task)
                 cells.append({**point, **column, 'status_label': point['label'], 'item': item, 'task': item.task,
                               'hidden': item.pk in hidden, 'review': review,
                               'board': has_board and position == 0, 'number': group['number']})
@@ -270,8 +271,11 @@ def worksheet_progress(request, worksheet_id):
     etag = None
     if request.GET.get('fragment'):
         submissions = list(Submission.objects.filter(assignment__in=assignments).annotate(
-            last_part=Max('parts__updated_at'), last_photo=Max('photos__uploaded_at'), last_attempt=Max('check_history__pk')).values(
-            'pk', 'updated_at', 'check_attempts', 'last_part', 'last_photo', 'last_attempt', 'review__reviewed_at'))
+            last_part=Max('parts__updated_at'), last_photo=Max('photos__uploaded_at'), last_attempt=Max('check_history__pk'),
+            # пересверка ответа пишет вердикт без updated_at, а статус ячейки от неё зависит
+            last_part_check=Max('parts__checked_at')).values(
+            'pk', 'updated_at', 'check_attempts', 'last_part', 'last_photo', 'last_attempt', 'review__reviewed_at',
+            'auto_check', 'checked_at', 'last_part_check'))
         # «решает сейчас» гаснет по времени без записей в БД — признак входит в ETag
         live_since = timezone.now() - timedelta(minutes=LIVE_MINUTES)
         state = [list(assignments.values('pk', 'status', 'student__first_name', 'student__last_name', 'student__username')),
