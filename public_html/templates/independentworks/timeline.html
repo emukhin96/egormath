@@ -12,7 +12,7 @@
   <div>
     <nav class="page-crumbs" aria-label="Путь"><a href="{% url 'independentworks:catalog' %}">Самостоятельные</a><a href="{% url 'independentworks:progress' attempt.run_id %}">{{ attempt.run.title }}</a></nav>
     <h1>{{ student_name }}{% if copied or copied_whole %} <span class="live-copy" title="{% if copied_whole %}Копировал условие целиком{% if copied_whole > 1 %} ×{{ copied_whole }}{% endif %}{% else %}Копировал текст условия{% endif %}" aria-label="{% if copied_whole %}копировал условие целиком{% else %}копировал текст условия{% endif %}">•</span>{% endif %}</h1>
-    <p class="live-meta">{{ attempt.run.kind_label }}, вариант {{ attempt.variant.number }}, {{ attempt.run.duration }} мин; {% if track %}{% with fmt=track.days|yesno:'d.m H:i,H:i' %}начал {{ attempt.started_at|date:fmt }}{% if attempt.submitted_at %}, сдал {{ attempt.submitted_at|date:fmt }}{% elif attempt.finished %}, время вышло {{ attempt.ends_at|date:fmt }}{% else %}, решает, до {{ attempt.ends_at|date:fmt }}{% endif %}{% endwith %}; работал {{ track.duration }}{% if track.away %}, из них {{ track.away }} вне страницы{% endif %}{% else %}ещё не начал{% endif %}</p>
+    <p class="live-meta">{{ attempt.run.kind_label }}, <a href="{% url 'independentworks:variants' attempt.run_id %}#variant-{{ attempt.variant.number }}" title="Условия и ответы всех вариантов">вариант {{ attempt.variant.number }}</a>, {{ attempt.run.duration }} мин; {% if track %}{% with fmt=track.days|yesno:'d.m H:i,H:i' %}начал {{ attempt.started_at|date:fmt }}{% if attempt.submitted_at %}, сдал {{ attempt.submitted_at|date:fmt }}{% elif attempt.finished %}, время вышло {{ attempt.ends_at|date:fmt }}{% else %}, решает, до {{ attempt.ends_at|date:fmt }}{% endif %}{% endwith %}; работал {{ track.duration }}{% if track.away %}, из них {{ track.away }} вне страницы{% endif %}{% else %}ещё не начал{% endif %}</p>
   </div>
   {# Кнопки над правой колонкой и той же ширины (правило «панель = контролы над ней») #}
   <div class="tl-actions">
@@ -36,14 +36,15 @@
 
 <div class="tl-grid">
   <section class="card tl-answers" aria-label="Ответы и оценки">
-    <div class="tl-row tl-row-head" role="row"><span>№</span><span>Задание</span><span>Ответ ученика</span><span>Ответ</span><span class="tl-grade-head">Оценка</span></div>
+    <div class="tl-row tl-row-head" role="row"><span>№</span><span>Задание</span><span>Ответ ученика</span><span>Ответ</span><span class="tl-grade-head">Оценка</span><span></span></div>
     {% for row in rows %}
-    <div class="tl-row{% if row.needs_grade %} is-pending{% endif %}">
+    <div class="tl-row{% if row.needs_grade %} is-pending{% endif %}" data-task-png-root>
       <span class="live-task">{{ row.point.label }}</span>
-      <button type="button" class="tl-task linklike" data-attempt-url="{{ row.window_url }}"><span class="tl-task-text math-content">{% if row.common %}{{ row.common|web_text }} {% endif %}{{ row.text|web_text }}</span>{% if row.note %}<span class="tl-note{% if row.copied %} is-copied{% endif %}">{{ row.note }}</span>{% endif %}</button>
+      <button type="button" class="tl-task linklike" data-attempt-url="{{ row.window_url }}"><span class="tl-task-text math-content" data-task-png-content>{% if row.common %}{{ row.common|web_text }} {% endif %}{{ row.text|web_text }}</span>{% if row.note %}<span class="tl-note{% if row.copied %} is-copied{% endif %}">{{ row.note }}</span>{% endif %}</button>
       <span class="tl-answer">{% if row.answered %}{% if row.fragments %}{% include 'assignments/_mask.html' with fragments=row.fragments editable=False show_checks=False %}{% else %}<span class="math-content">{{ row.display|default:'фото'|web_answer }}</span>{% endif %}<span class="live-table tl-mark"><span class="progress-mark progress-{{ row.mark }}" title="{% if row.mark == 'ok' %}Автосверка: верно{% elif row.mark == 'wrong' %}Автосверка: неверно{% else %}Проверяет учитель{% endif %}">{% if row.mark == 'ok' %}✓{% elif row.mark == 'wrong' %}×{% else %}…{% endif %}</span></span>{% else %}<span class="tl-empty">—</span>{% endif %}</span>
       <span class="tl-ref">{% if row.ref %}{% include 'assignments/_mask.html' with fragments=row.ref editable=False show_checks=False %}{% elif row.reference %}<span class="math-content">{{ row.reference|web_answer }}</span>{% else %}<span class="tl-empty">—</span>{% endif %}</span>
       <button type="button" class="tl-grade{% if row.grade_tone %} tl-grade-{{ row.grade_tone }}{% elif row.needs_grade %} tl-grade-pending{% endif %}" data-attempt-url="{{ row.window_url }}" title="{{ row.grade_title|default:'Оценка по автосверке' }}" aria-label="Оценка задания {{ row.point.label }}: {{ row.grade_title|default:'по автосверке' }}">{% if row.answer.grade %}{{ row.grade_symbol }}{% elif row.needs_grade %}?{% elif row.answered %}↺{% else %}—{% endif %}</button>
+      <span class="tl-actions">{% if row.task %}{% include 'includes/task_actions.html' with task=row.task compact=True %}{% else %}{% include 'includes/task_png_button.html' %}{% endif %}</span>
     </div>
     {% endfor %}
     <div class="tl-total"><span>Итог</span><span>{% if result.done is None %}не начато{% else %}{{ result.done|floatformat:'-2' }} из {{ result.total }}, {{ result.percent }}%{% if cumulative %}; с учётом работы над ошибками {{ cumulative.done|floatformat:'-2' }} из {{ cumulative.total }}, {{ cumulative.percent }}%{% endif %}{% if pending %}, без оценки: {{ pending|join:', ' }}{% endif %}{% endif %}</span></div>

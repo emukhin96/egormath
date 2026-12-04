@@ -2,6 +2,7 @@
 import io
 from datetime import datetime
 import json
+import re
 import uuid
 from functools import wraps
 from django.conf import settings
@@ -605,7 +606,7 @@ def preview_context(run):
             rows[-1]['reference_images'] = [{'url': reverse('independentworks:preview_asset', args=[run.pk, vi, pi, ai]), 'filename': asset['name'], 'is_pdf': asset['name'].lower().endswith('.pdf')} for ai, asset in enumerate(snapshot.get('assets', []), 1) if set(asset['audiences']) & {'answer', 'solution'}]
             rows[-1]['repeated'] = point['source_key'] in run.plan['repeats']
             visited.add(point['position'])
-        group_point_rows(rows)
+        group_point_rows(attach_tasks(rows))
         variants.append({'number': vi, 'rows': rows,
             'tail_notes': [n['text'] for n in run.plan['notes'] if n['before'] > max(visited, default=0)]})
     return {'run': run, 'variants': variants, 'recipients': [(pk, names.get(pk, pk), num) for pk, num in run.plan['students'].items()]}
@@ -638,6 +639,55 @@ def preview(request, pk):
         messages.success(request, 'Распределение сохранено')
         return redirect('independentworks:preview', pk=pk)
     return render(request, 'independentworks/preview.html', preview_context(run))
+
+
+def issued_variants_context(run):
+    """Варианты выданной работы — из выданных пунктов (Variant → Point), как их
+    получили ученики: снимок условия, ответа и решения и копии картинок
+    (Asset), а не черновик run.plan, где картинки — живые файлы каталога."""
+    variants = []
+    for variant in run.variants.prefetch_related('points__assets'):
+        visited, rows = set(), []
+        for point in variant.points.all():
+            snapshot, assets = point.snapshot, list(point.assets.all())
+
+            def images(test):
+                return [{'url': reverse('independentworks:run_asset', args=[run.pk, a.pk]), 'filename': a.name,
+                         'is_pdf': a.name.lower().endswith('.pdf')} for a in assets if test(set(a.audiences))]
+            rows.append({'point': point, 'common': snapshot.get('common', ''), 'text': snapshot['text'],
+                         'notes': [n['text'] for n in variant.notes if n['before'] == point.position] if point.position not in visited else [],
+                         'content_images': images(lambda a: 'statement' in a),
+                         'reference_images': images(lambda a: bool(a & {'answer', 'solution'})),
+                         'reference': snapshot['answer'], 'solution': snapshot['solution'],
+                         # Пробного ввода здесь нет: признак маски нужен только подсказке «Фото решения»
+                         'fragments': parse_mask(snapshot['mask']).is_valid})
+            visited.add(point.position)
+        group_point_rows(attach_tasks(rows))
+        variants.append({'number': variant.number, 'rows': rows,
+                         'tail_notes': [n['text'] for n in variant.notes if n['before'] > max(visited, default=0)]})
+    return {'run': run, 'variants': variants}
+
+
+@enabled
+@teacher_required
+def run_variants(request, pk):
+    """Варианты выданной работы целиком: условия, ответы и решения, у каждого
+    задания — открыть задачу, в корзину, картинкой. Те же строки, что
+    «Перед выдачей» (_variant_rows.html), без пробного ввода и распределения."""
+    run = teacher_run(request, pk)
+    if not run.issued_at:
+        return redirect('independentworks:preview', pk=pk)
+    return render(request, 'independentworks/variants.html', issued_variants_context(run))
+
+
+@enabled
+@teacher_required
+def run_asset(request, pk, asset_id):
+    """Картинка выданного пункта для страницы «Варианты» — копия, сохранённая
+    при выдаче, без привязки к попытке ученика."""
+    run = teacher_run(request, pk)
+    asset = get_object_or_404(Asset, pk=asset_id, point__variant__run=run)
+    return FileResponse(asset.file.open('rb'), filename=asset.name)
 
 
 @enabled
@@ -682,6 +732,29 @@ def group_point_rows(rows):
         previous = key
     for index, row in enumerate(rows):
         row['group_end'] = index == len(rows) - 1 or rows[index + 1]['group_start']
+    return rows
+
+
+def point_task_id(point):
+    """Номер задачи каталога, из которой взят пункт выдачи: ключ кандидата
+    «t<pk>:<подпункты>» (services.candidate_data). Пункт хранит только снимок
+    условия, поэтому окну задания, хронологии и вариантам задача нужна
+    отдельно — для панели действий учителя (includes/task_actions.html)."""
+    for key in ((point['candidate_key'], point['source_key']) if isinstance(point, dict)
+                else (point.candidate_key, point.source_key)):
+        match = re.match(r't(\d+)(?::|$)', key or '')
+        if match:
+            return int(match.group(1))
+    return None
+
+
+def attach_tasks(rows):
+    """row['task'] — задача пункта одним запросом на все строки; удалённой
+    задачи нет — панель действий у такой строки не рисуется."""
+    ids = [point_task_id(row['point']) for row in rows]
+    tasks = Task.objects.in_bulk({pk for pk in ids if pk})
+    for row, pk in zip(rows, ids):
+        row['task'] = tasks.get(pk)
     return rows
 
 

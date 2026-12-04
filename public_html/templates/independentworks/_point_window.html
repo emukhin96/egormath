@@ -3,11 +3,12 @@
 Окно «задание у ученика» самостоятельной (макет D_AnswerView, 22.10.2026) —
 та же разметка .tw, что «задача у ученика» листка (_progress_detail.html):
 слева условие, последний ответ с автосверкой, ответ и решение, история;
-справа копирование в этом задании, оценка и комментарий (после сдачи).
+справа копирование в этом задании, оценка и комментарий (после сдачи);
+внизу — панель действий задачи (картинкой, в корзину, открыть).
 Соседние ученики и задания — кнопки data-attempt-url (teacher_progress.js
 грузит их в то же окно). Без «·».
 {% endcomment %}
-<div class="tw">
+<div class="tw" data-task-png-root>
   <div class="tw-head">
     <div class="tw-heading">
       <span class="tw-kicker">Задание {{ row.point.label }} из {{ total }}, вариант {{ attempt.variant.number }}</span>
@@ -20,7 +21,7 @@
   </div>
   <div class="tw-body">
     <div class="tw-main">
-      <div class="progress-condition">{% include 'assignments/_point_content.html' %}</div>
+      <div class="progress-condition" data-task-png-content>{% include 'assignments/_point_content.html' %}</div>
       <div class="tw-answers">
         <div class="tw-answer tw-answer-{{ status }}">
           <span class="tw-label">Последний ответ{% if row.answer.grade %}, оценка <b class="tw-verdict">{{ row.answer.grade_symbol }}</b>{% elif row.auto == 'ok' or row.auto == 'wrong' %}, автосверка <b class="tw-verdict">{% if row.auto == 'ok' %}✓{% else %}×{% endif %}{% if checks|length > 1 %}<sub>{{ checks|length }}</sub>{% endif %}</b>{% endif %}</span>
@@ -63,5 +64,7 @@
   <div class="tw-foot">
     {% if prev_task %}<button type="button" class="btn btn-secondary btn-small" data-attempt-url="{{ prev_task.url }}">← Задание {{ prev_task.label }}</button>{% endif %}
     {% if next_task %}<button type="button" class="btn btn-secondary btn-small tw-next" data-attempt-url="{{ next_task.url }}">Задание {{ next_task.label }} →</button>{% endif %}
+    {# Картинкой, в корзину, открыть задачу (только если она видна учителю) — общая панель, как в окне задачи листка #}
+    {% if row.task %}{% include 'includes/task_actions.html' with task=row.task %}{% else %}<button type="button" class="btn btn-secondary btn-small" data-task-png title="Скопировать условие картинкой (PNG) — для Miro и других досок">Картинкой</button>{% endif %}
   </div>
 </div>

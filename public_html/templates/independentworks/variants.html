@@ -1,0 +1,33 @@
+{% extends 'independentworks/base.html' %}
+{% load task_extras %}
+{% block title %}Варианты: {{ run.title }} — Математика{% endblock %}
+{% block sidebar %}{% endblock %}
+{% block content %}
+{% comment %}
+Варианты выданной самостоятельной целиком — для учителя после выдачи:
+все варианты подряд (не вкладками, чтобы сравнить и пролистать), условия,
+ответы и решения; у задания — открыть задачу, в корзину, картинкой. Те же
+строки, что «Перед выдачей» (_variant_rows.html), без пробного ввода и
+распределения. Ссылки: «Варианты» на прогрессе, «вариант N» в работе ученика.
+{% endcomment %}
+<div class="page-head">
+  <div>
+    <nav class="page-crumbs" aria-label="Путь"><a href="{% url 'independentworks:catalog' %}">Самостоятельные</a><a href="{% url 'independentworks:progress' run.pk %}">{{ run.title }}</a></nav>
+    <h1>Варианты: {{ run.title }}</h1>
+    <p class="live-meta">{{ variants|length }} {{ variants|length|plural_ru:'вариант,варианта,вариантов' }}, {{ run.duration }} мин{% if run.issued_at %}, выдана {{ run.issued_at|date:'d.m.Y' }}{% endif %}</p>
+  </div>
+</div>
+{% if variants|length > 1 %}<nav class="pv-jump" aria-label="Варианты">{% for variant in variants %}<a class="btn btn-secondary btn-small" href="#variant-{{ variant.number }}">Вариант {{ variant.number }}</a>{% endfor %}</nav>{% endif %}
+{% for variant in variants %}
+<section class="card pv-variants pv-variants-all" id="variant-{{ variant.number }}" aria-label="Вариант {{ variant.number }}">
+  <div class="pv-variants-head">
+    <h2 class="pv-single">Вариант {{ variant.number }}</h2>
+    <span class="helptext">Ответ и решение видите только вы</span>
+  </div>
+  <div class="pv-variant">
+    {% include 'independentworks/_variant_rows.html' %}
+    {% for note in variant.tail_notes %}<div class="pv-note math-content">{{ note|web_text }}</div>{% endfor %}
+  </div>
+</section>
+{% endfor %}
+{% endblock %}

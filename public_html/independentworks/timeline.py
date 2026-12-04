@@ -16,7 +16,7 @@ from workaudit.models import ActivityEvent
 from workaudit.services import copied_words, copy_label, whole_copies
 from . import devices
 from . import services as svc
-from .views import group_point_rows, point_rows
+from .views import attach_tasks, group_point_rows, point_rows
 
 RESULTS = {'ok': 'верно', 'wrong': 'неверно'}
 
@@ -40,7 +40,7 @@ def point_copies(copies, label):
 
 
 def attempt_timeline(request, attempt):
-    rows = group_point_rows(point_rows(attempt, teacher=True))
+    rows = group_point_rows(attach_tasks(point_rows(attempt, teacher=True)))
     activity = ActivityEvent.objects.filter(attempt=attempt)
     copies = [{'event': e, 'label': copy_label(e), 'words': copied_words(e)}
               for e in activity.filter(kind='copy').order_by('received_at')]

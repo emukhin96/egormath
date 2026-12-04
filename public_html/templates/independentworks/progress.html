@@ -15,6 +15,7 @@
     <p class="live-meta">{{ run.kind_label }}, {{ run.duration }} мин{% if run.deadline %}, закончить до {{ run.deadline|date:'j E, H:i' }}{% endif %}{% if run.issued_at %}, выдана {{ run.issued_at|date:'d.m.Y' }}{% endif %}</p>
   </div>
   <div class="page-actions">
+    {% if run.issued_at %}<a class="btn btn-secondary" href="{% url 'independentworks:variants' run.pk %}" title="Условия, ответы и решения всех вариантов">Варианты</a>{% endif %}
     <a class="btn btn-secondary" href="{% url 'independentworks:export' run.pk %}">Скачать XLSX</a>
     <button type="button" class="btn" data-dialog-open="run-settings">Настройки выдачи</button>
   </div>
