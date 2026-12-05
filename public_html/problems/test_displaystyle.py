@@ -85,3 +85,48 @@ class SaveHookTests(TestCase):
         task.refresh_from_db()
         self.assertIn(r'\displaystyle', task.text_latex)
         self.assertEqual(task.answer_latex, r'$\frac{a+1}{2}$')
+
+
+class AnswersAfterSaveTests(TestCase):
+    """Ответы после сохранения: сверка, черновик маски (ревью PR #393)."""
+
+    def test_answer_without_textstyle_and_checks(self):
+        from assignments.check_answer import check_answer
+        task = Task.objects.create(
+            text_latex='Вычислите.', answer_latex=r'$2^{\frac{x-1}{2}}$')
+        task.refresh_from_db()
+        self.assertNotIn(r'\textstyle', task.answer_latex)
+        self.assertIn(r'\displaystyle', task.answer_latex)
+        self.assertTrue(check_answer('2^((x-1)/2)', task.answer_latex))
+
+    def test_check_answer_ignores_textstyle(self):
+        from assignments.check_answer import check_answer
+        self.assertTrue(check_answer(
+            '2^(1/2)', r'$\displaystyle 2^{\textstyle \frac{1}{2}}$'))
+
+    def test_draft_mask_ignores_formula_style(self):
+        from assignments.checks.mask import draft_mask
+        codes = ['OGE_2026_05']
+        self.assertEqual(draft_mask(r'$\displaystyle 0{,}5$', exam_codes=codes),
+                         draft_mask(r'$0{,}5$', exam_codes=codes))
+        self.assertTrue(draft_mask(r'$\displaystyle 0{,}5$', exam_codes=codes))
+
+
+class ImportDedupTests(TestCase):
+    """Повторный импорт находит задачу, сохранённую с крупными дробями."""
+
+    def test_find_existing_task_after_enlarge(self):
+        from worksheets.import_tex import find_existing_task
+        from .tests import make_teacher
+        teacher = make_teacher('dedup_ds')
+        task = Task.objects.create(
+            text_latex=r'Решите $\frac{x+1}{x-1}=2$.', created_by=teacher)
+        task.subitems.create(
+            order=1, text_latex=r'$\begin{cases}\frac{1}{x+y}=1\end{cases}$')
+        task.refresh_from_db()
+        self.assertIn(r'\displaystyle', task.text_latex)
+        self.assertEqual(
+            find_existing_task(r'Решите $\frac{x+1}{x-1}=2$.',
+                               [r'$\begin{cases}\frac{1}{x+y}=1\end{cases}$'],
+                               user=teacher),
+            task.pk)

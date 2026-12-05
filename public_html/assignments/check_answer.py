@@ -24,7 +24,7 @@ _INF_WORDS = ('\\infty', '∞', 'inf', 'бесконечность', 'беск')
 
 _REPLACEMENTS = (
     ('{,}', ','),
-    ('\\displaystyle', ' '),
+    ('\\displaystyle', ' '), ('\\textstyle', ' '),
     ('\\left', ''), ('\\right', ''),
     ('\\dfrac', '\\frac'), ('\\tfrac', '\\frac'),
     ('\\cdot', '*'), ('\\times', '*'), ('·', '*'), ('×', '*'),

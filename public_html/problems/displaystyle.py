@@ -23,6 +23,9 @@ import re
 
 TEX_FIELDS = ('text_latex', 'answer_latex', 'solution_latex',
               'author_answer_latex', 'author_solution_latex')
+# В ответах дробь в показателе не оборачивается в \textstyle: ответ — эталон
+# сверки и черновика маски, как у парсера Ященко.
+ANSWER_FIELDS = ('answer_latex', 'author_answer_latex')
 
 _MATH = re.compile(
     r'\$\$(.+?)\$\$|\\\[(.+?)\\\]'
@@ -118,7 +121,7 @@ def _heavy_frac_01_11(m):
     return False
 
 
-def _exponents(m):
+def _exponents(m, textstyle=True):
     """Дробь в показателе → \\textstyle; есть ли тяжёлый показатель."""
     out, i, heavy = [], 0, False
     while i < len(m):
@@ -129,7 +132,7 @@ def _exponents(m):
                 has_frac = bool(re.search(r'\\[dt]?frac', content))
                 if has_frac or '^' in content:
                     heavy = True
-                if has_frac and not re.match(
+                if textstyle and has_frac and not re.match(
                         r'\s*\\(textstyle|displaystyle)', content):
                     out.append('^{\\textstyle ' + content + '}')
                     i = s1
@@ -142,7 +145,7 @@ def _exponents(m):
     return ''.join(out), heavy
 
 
-def _inline(m):
+def _inline(m, textstyle=True):
     """Правило A для строчной формулы."""
     if '\\displaystyle' in m:
         return m
@@ -153,7 +156,7 @@ def _inline(m):
                for _, n, d in _top_fracs(outside)):
             return '\\displaystyle ' + m.lstrip()
         return m
-    new, heavy = _exponents(m)
+    new, heavy = _exponents(m, textstyle)
     if (heavy or _heavy_frac_01_11(m)
             or any(not (_is_atom(n) and _is_atom(d))
                    for _, n, d in _top_fracs(m))):
@@ -180,8 +183,11 @@ def _environments(m):
     return _ENV.sub(env, m)
 
 
-def enlarge_fractions(text):
-    """Текст задачи с крупными дробями по правилам A и B."""
+def enlarge_fractions(text, textstyle=True):
+    """Текст задачи с крупными дробями по правилам A и B.
+
+    ``textstyle=False`` — для ответов: без \\textstyle в показателях.
+    """
     if not text or '\\frac' not in text and '^' not in text:
         return text
 
@@ -190,7 +196,7 @@ def enlarge_fractions(text):
         body = mo.group(g)
         new = _environments(body)
         if g in (3, 4):
-            new = _inline(new)
+            new = _inline(new, textstyle)
         if new == body:
             return mo.group(0)
         whole = mo.group(0)
@@ -207,4 +213,5 @@ def enlarge_fields(obj, update_fields=None):
     for field in fields:
         value = getattr(obj, field, None)
         if value:
-            setattr(obj, field, enlarge_fractions(value))
+            setattr(obj, field, enlarge_fractions(
+                value, textstyle=field not in ANSWER_FIELDS))

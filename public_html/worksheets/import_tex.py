@@ -170,8 +170,12 @@ def _extract_graphics(text, names):
 
 
 def normalize_task_text(text):
-    """Нормализация условия для дедупликации: пробелы и %-переносы."""
-    return re.sub(r'\s+', ' ', _clean(text)).strip()
+    """Нормализация условия для дедупликации: пробелы, %-переносы и стиль
+    дробей — сохранение задачи добавляет \\displaystyle и \\dfrac
+    (problems/displaystyle.py), а в .tex их нет."""
+    text = re.sub(r'\\(?:display|text)style(?![A-Za-z])\s*', '', _clean(text))
+    text = re.sub(r'\\dfrac(?![A-Za-z])', r'\\frac', text)
+    return re.sub(r'\s+', ' ', text).strip()
 
 
 def parse_tex(source):
