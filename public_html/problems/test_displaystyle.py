@@ -130,3 +130,43 @@ class ImportDedupTests(TestCase):
                                [r'$\begin{cases}\frac{1}{x+y}=1\end{cases}$'],
                                user=teacher),
             task.pk)
+
+
+class TextbookRecommitTests(TestCase):
+    """Повторный коммит партии задачника после того, как сохранение задачи
+    добавило \\displaystyle и \\dfrac (ревью PR #393)."""
+
+    def test_recommit_with_large_fractions(self):
+        from .models import TextbookTaskDraft, Topic
+        from .test_textbook_import import bundle
+        from .tests import make_teacher
+        from .textbook_import import commit_batch, create_batch_from_bundle
+        teacher = make_teacher('recommit_ds')
+        payload = bundle(
+            text_latex=r'Решите $\frac{1}{x-5}=2$.',
+            author_answer_latex=r'$x=\frac{11}{2}$',
+            author_solution_latex=r'$x-5=\frac{1}{2}$, $x=\frac{x+1}{1}$.',
+            subitems=[{'text_latex': r'$\begin{cases}\frac{1}{x+y}=1\end{cases}$',
+                       'author_answer_latex': r'$\frac{a+1}{2}$'}])
+        batch = create_batch_from_bundle(
+            payload, user=teacher, title='Партия', source_title='Задачник',
+            source_author='Автор')
+        batch.drafts.update(topic=Topic.objects.create(name='Дроби'),
+                            status=TextbookTaskDraft.STATUS_APPROVED)
+        commit_batch(batch, user=teacher)
+        task = batch.drafts.get().imported_task
+        self.assertIn(r'\displaystyle', task.text_latex)
+        self.assertIn(r'\dfrac', task.subitems.get().text_latex)
+        # Ключ остался, связь с черновиком сброшена — повторный коммит
+        # находит задачу по ключу и сверяет условие с черновиком.
+        batch.drafts.update(imported_task=None)
+        result = commit_batch(batch, user=teacher)
+        self.assertEqual((result['created'], result['reused']), (0, 1))
+        self.assertEqual(batch.drafts.get().imported_task_id, task.pk)
+        # Новая партия того же источника: предупреждение «уже загружено»
+        # без «условие отличается».
+        from .textbook_import import ALREADY_IMPORTED_WARNING
+        again = create_batch_from_bundle(
+            payload, user=teacher, title='Партия 2', source_title='Задачник',
+            source_author='Автор')
+        self.assertIn(ALREADY_IMPORTED_WARNING, again.drafts.get().warnings)

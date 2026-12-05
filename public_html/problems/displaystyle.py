@@ -215,3 +215,20 @@ def enlarge_fields(obj, update_fields=None):
         if value:
             setattr(obj, field, enlarge_fractions(
                 value, textstyle=field not in ANSWER_FIELDS))
+
+
+_STYLE = re.compile(r'\\(?:display|text)style(?![A-Za-z])\s*')
+
+
+def style_key(text):
+    """Текст без стиля дробей — для сравнения с исходником (.tex, черновик
+    задачника): сохранение задачи добавляет \\displaystyle, \\textstyle
+    и \\dfrac, а в исходнике их может не быть."""
+    text = _STYLE.sub('', text or '')
+    text = re.sub(r'\\dfrac(?![A-Za-z])', r'\\frac', text)
+    return re.sub(r'\s+', ' ', text).strip()
+
+
+def same_tex(a, b):
+    """Совпадают ли тексты с точностью до стиля дробей и пробелов."""
+    return style_key(a) == style_key(b)
