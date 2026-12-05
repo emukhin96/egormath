@@ -306,3 +306,30 @@ class LeadingSpaceTests(TestCase):
         self.assertNotEqual(task.text_latex, source)
         self.assertEqual(ct.stale_tasks({str(task.pk): []},
                                         {str(task.pk): legacy}), set())
+
+
+class EscapedDelimiterTests(TestCase):
+    """Разделитель формулы — только после чётного числа обратных слешей
+    (ревью PR #393): «\\\\$» и «\\\\(» — перенос строки и символ."""
+
+    def test_line_break_before_dollar(self):
+        self.assertEqual(
+            enlarge_fractions(r'a\\$\frac{x+1}{2}$ b'),
+            r'a\\$\displaystyle \frac{x+1}{2}$ b')
+
+    def test_line_break_then_paren(self):
+        text = r'x\\(1) текст \(\frac{a+b}{c}\)'
+        self.assertEqual(enlarge_fractions(text),
+                         r'x\\(1) текст \(\displaystyle \frac{a+b}{c}\)')
+
+    def test_line_break_then_paren_delimiter(self):
+        self.assertEqual(enlarge_fractions(r'x\\\(\frac{a+b}{c}\)'),
+                         r'x\\\(\displaystyle \frac{a+b}{c}\)')
+
+    def test_escaped_dollar_not_delimiter(self):
+        text = r'цена \$5, \frac{a+b}{c} и \$7'
+        self.assertEqual(enlarge_fractions(text), text)
+
+    def test_escaped_dollar_inside_formula(self):
+        self.assertEqual(enlarge_fractions(r'$\frac{a+b}{c}=\$1$'),
+                         r'$\displaystyle \frac{a+b}{c}=\$1$')

@@ -27,9 +27,12 @@ TEX_FIELDS = ('text_latex', 'answer_latex', 'solution_latex',
 # сверки и черновика маски, как у парсера Ященко.
 ANSWER_FIELDS = ('answer_latex', 'author_answer_latex')
 
+# Разделитель формулы — только после чётного числа обратных слешей
+# (группа 1): «\\$» и «\\(» — перенос строки и обычный символ, «\\\(» —
+# перенос строки и начало формулы. Содержимое — группы 2–5, строчные — 4, 5.
 _MATH = re.compile(
-    r'\$\$(.+?)\$\$|\\\[(.+?)\\\]'
-    r'|(?<!\$)(?<!\\)\$(?!\$)((?:\\\$|[^$])+?)\$(?!\$)|\\\((.+?)\\\)', re.S)
+    r'(?<!\\)((?:\\\\)*)(?:\$\$(.+?)\$\$|\\\[(.+?)\\\]'
+    r'|\$(?!\$)((?:\\.|[^$\\])+?)\$(?!\$)|\\\((.+?)\\\))', re.S)
 _ANY_FRAC = re.compile(r'\\(d|t|c)?frac(?![a-zA-Z])\s*')
 _ENV = re.compile(
     r'\\begin\{(array|cases|rcases|dcases|matrix|pmatrix|bmatrix|vmatrix'
@@ -202,7 +205,7 @@ def enlarge_fractions(text, textstyle=True):
         g = mo.lastindex
         body = mo.group(g)
         new = _environments(body)
-        if g in (3, 4):
+        if g in (4, 5):
             new = _inline(new, textstyle)
         if new == body:
             return mo.group(0)
