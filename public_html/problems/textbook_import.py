@@ -21,6 +21,7 @@ from django.db import transaction
 from django.db.models import Max
 from django.utils.text import slugify
 
+from .displaystyle import same_tex
 from .models import (ExamItem, Source, Tag, Task, TaskImage, TaskSource,
                      TaskSubitem, TextbookImportAsset, TextbookImportBatch,
                      TextbookTaskDraft, Topic)
@@ -500,7 +501,7 @@ def mark_already_imported_drafts(drafts, source):
         draft.status = TextbookTaskDraft.STATUS_IMPORTED
         warning = (
             ALREADY_IMPORTED_TEXT_WARNING
-            if draft.text_latex.strip() != ref.task.text_latex.strip()
+            if not same_tex(draft.text_latex, ref.task.text_latex)
             else ALREADY_IMPORTED_WARNING)
         if warning not in draft.warnings:
             draft.warnings = list(draft.warnings) + [warning]
@@ -1203,7 +1204,7 @@ def _merge_author_fields(task, draft):
                   'answer_latex', 'solution_latex'):
         incoming = getattr(draft, field).strip()
         existing = getattr(task, field).strip()
-        if incoming and existing and incoming != existing:
+        if incoming and existing and not same_tex(incoming, existing):
             raise TextbookImportError(
                 f'{draft.external_id}: поле ответа/решения конфликтует с задачей '
                 f'#{task.pk}. Проверьте сопоставление вручную.')
@@ -1226,7 +1227,7 @@ def _merge_subitem_author_fields(task, draft):
             'отличается от импортируемого.')
     for sub, incoming in zip(existing, draft.subitems):
         incoming_text = str(incoming.get('text_latex') or '').strip()
-        if sub.text_latex.strip() != incoming_text:
+        if not same_tex(sub.text_latex, incoming_text):
             raise TextbookImportError(
                 f'{draft.external_id}: условие подпункта {sub.order} '
                 'отличается от уже загруженного.')
@@ -1235,7 +1236,7 @@ def _merge_subitem_author_fields(task, draft):
                       'answer_latex', 'solution_latex'):
             value = str(incoming.get(field) or '').strip()
             old = getattr(sub, field).strip()
-            if value and old and value != old:
+            if value and old and not same_tex(value, old):
                 raise TextbookImportError(
                     f'{draft.external_id}: конфликт ответа/решения '
                     f'подпункта {sub.order}.')
@@ -1381,7 +1382,7 @@ def commit_batch(batch, *, user, draft_ids=None, require_complete=True):
                        task__is_shared=True).first())
         if ref:
             task = ref.task
-            if task.text_latex.strip() != draft.text_latex.strip():
+            if not same_tex(task.text_latex, draft.text_latex):
                 raise TextbookImportError(
                     f'{draft.external_id}: ключ уже связан с другим условием.')
             _merge_subitem_author_fields(task, draft)
