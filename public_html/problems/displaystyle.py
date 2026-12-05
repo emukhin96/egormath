@@ -21,6 +21,8 @@ B. В ячейках систем и матриц (array, cases, matrix…) вс
 """
 import re
 
+from .relations import slant_relations, unslant_candidates
+
 TEX_FIELDS = ('text_latex', 'answer_latex', 'solution_latex',
               'author_answer_latex', 'author_solution_latex')
 # В ответах дробь в показателе не оборачивается в \textstyle: ответ — эталон
@@ -217,29 +219,32 @@ def enlarge_fractions(text, textstyle=True):
 
 
 def enlarge_fields(obj, update_fields=None):
-    """Применяет правило к LaTeX-полям объекта перед сохранением."""
+    """Применяет правило к LaTeX-полям объекта перед сохранением; заодно
+    \\le/\\ge → \\leqslant/\\geqslant (relations.py)."""
     fields = TEX_FIELDS if update_fields is None else [
         f for f in TEX_FIELDS if f in update_fields]
     for field in fields:
         value = getattr(obj, field, None)
         if value:
             setattr(obj, field, enlarge_fractions(
-                value, textstyle=field not in ANSWER_FIELDS))
+                slant_relations(value),
+                textstyle=field not in ANSWER_FIELDS))
 
 
 _STYLE = re.compile(r'\\(?:display|text)style(?![A-Za-z])\s*')
 
 
 def _unstyle(text):
-    text = _STYLE.sub('', text or '')
+    text = slant_relations(_STYLE.sub('', text or ''))
     return re.sub(r'\\dfrac(?![A-Za-z])', r'\\frac', text)
 
 
 def style_key(text):
     """Ключ дедупликации: текст без стиля дробей и со склеенными пробелами.
 
-    Сохранение задачи добавляет \\displaystyle, \\textstyle и \\dfrac, а в
-    исходнике (.tex, черновик задачника) их может не быть. Переводы строк
+    Сохранение задачи добавляет \\displaystyle, \\textstyle и \\dfrac и
+    меняет \\le на \\leqslant, а в исходнике (.tex, черновик задачника)
+    этого может не быть. Переводы строк
     тоже склеиваются — только для поиска «та же задача», не для решения,
     изменился ли текст (для этого same_tex).
     """
@@ -266,9 +271,11 @@ def same_tex(a, b):
 def unstyle_candidates(text):
     """Возможные исходники текста до автоматической правки (для старых
     отпечатков): сам текст; без «\\displaystyle » в начале строчных формул
-    и «\\textstyle » в показателях; то же плюс \\dfrac → \\frac."""
+    и «\\textstyle » в показателях; то же плюс \\dfrac → \\frac; каждый —
+    ещё и с \\le/\\leq вместо \\leqslant (unslant_candidates)."""
     text = text or ''
     plain = re.sub(r'(?<!\$)(\$|\\\()(\s*)\\displaystyle ', r'\1\2', text)
     plain = plain.replace('^{\\textstyle ', '^{')
+    styled = [text, plain, re.sub(r'\\dfrac(?![A-Za-z])', r'\\frac', plain)]
     return list(dict.fromkeys(
-        [text, plain, re.sub(r'\\dfrac(?![A-Za-z])', r'\\frac', plain)]))
+        c for t in styled for c in unslant_candidates(t)))
