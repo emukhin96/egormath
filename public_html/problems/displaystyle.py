@@ -220,15 +220,45 @@ def enlarge_fields(obj, update_fields=None):
 _STYLE = re.compile(r'\\(?:display|text)style(?![A-Za-z])\s*')
 
 
-def style_key(text):
-    """Текст без стиля дробей — для сравнения с исходником (.tex, черновик
-    задачника): сохранение задачи добавляет \\displaystyle, \\textstyle
-    и \\dfrac, а в исходнике их может не быть."""
+def _unstyle(text):
     text = _STYLE.sub('', text or '')
-    text = re.sub(r'\\dfrac(?![A-Za-z])', r'\\frac', text)
-    return re.sub(r'\s+', ' ', text).strip()
+    return re.sub(r'\\dfrac(?![A-Za-z])', r'\\frac', text)
+
+
+def style_key(text):
+    """Ключ дедупликации: текст без стиля дробей и со склеенными пробелами.
+
+    Сохранение задачи добавляет \\displaystyle, \\textstyle и \\dfrac, а в
+    исходнике (.tex, черновик задачника) их может не быть. Переводы строк
+    тоже склеиваются — только для поиска «та же задача», не для решения,
+    изменился ли текст (для этого same_tex).
+    """
+    return re.sub(r'\s+', ' ', _unstyle(text)).strip()
+
+
+def _canon(text):
+    """Текст для same_tex: правило применено, стиль снят, пробелы внутри
+    строк и по краям не считаются, переводы строк и пустые строки (абзацы
+    в LaTeX) — считаются."""
+    text = _unstyle(enlarge_fractions(text or ''))
+    lines = [re.sub(r'[ \t]+', ' ', line).strip()
+             for line in text.split('\n')]
+    return '\n'.join(lines).strip()
 
 
 def same_tex(a, b):
-    """Совпадают ли тексты с точностью до стиля дробей и пробелов."""
-    return style_key(a) == style_key(b)
+    """Совпадают ли тексты с точностью до стиля дробей и пробелов внутри
+    строки — для решения «правка или тот же текст» (повторный импорт,
+    массовые ответы). Разбивка на строки и абзацы — правка."""
+    return _canon(a) == _canon(b)
+
+
+def unstyle_candidates(text):
+    """Возможные исходники текста до автоматической правки (для старых
+    отпечатков): сам текст; без «\\displaystyle » в начале строчных формул
+    и «\\textstyle » в показателях; то же плюс \\dfrac → \\frac."""
+    text = text or ''
+    plain = re.sub(r'(?<!\$)(\$|\\\()\\displaystyle ', r'\1', text)
+    plain = plain.replace('^{\\textstyle ', '^{')
+    return list(dict.fromkeys(
+        [text, plain, re.sub(r'\\dfrac(?![A-Za-z])', r'\\frac', plain)]))

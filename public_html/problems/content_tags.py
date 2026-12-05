@@ -17,7 +17,7 @@ from django.db import transaction
 
 from .content_data import (CONTENT_FACET_CODE, CONTENT_GROUPS,
                            content_codes)
-from .displaystyle import style_key
+from .displaystyle import style_key, unstyle_candidates
 from .latex_utils import loads_neuro_json
 
 # Сколько символов условия и решения отдаём модели на задачу: длиннее —
@@ -169,14 +169,26 @@ def task_text_hash(task, *, raw=False):
                      [s.text_latex for s in task.subitems.all()], raw=raw)
 
 
+def _known_hashes(task):
+    """Отпечаток условия и прежние сырые отпечатки (файлы разметки до
+    PR #393) — в том числе текста до автоматических \\displaystyle,
+    \\textstyle и \\dfrac: их дописывает сохранение задачи, это не правка."""
+    subs = [s.text_latex for s in task.subitems.all()]
+    variants = [unstyle_candidates(t) for t in [task.text_latex] + subs]
+    known = {task_text_hash(task)}
+    for k in range(3):
+        parts = [v[min(k, len(v) - 1)] for v in variants]
+        known.add(text_hash(parts[0], parts[1:], raw=True))
+    return known
+
+
 def stale_tasks(labels, hashes):
     """id задач, чей текст изменился после разметки (или отпечатка нет)."""
     from .models import Task
     stale = set()
     tasks = Task.objects.filter(pk__in=list(labels)).prefetch_related('subitems')
     for task in tasks:
-        if hashes.get(str(task.pk)) not in (task_text_hash(task),
-                                            task_text_hash(task, raw=True)):
+        if hashes.get(str(task.pk)) not in _known_hashes(task):
             stale.add(task.pk)
     return stale
 

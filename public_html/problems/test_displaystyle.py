@@ -252,3 +252,38 @@ class TextFingerprintTests(TestCase):
         self.assertEqual(ct.stale_tasks({str(task.pk): []},
                                         {str(task.pk): ct.text_hash('x')}),
                          {task.pk})
+
+
+class SameTexTests(SimpleTestCase):
+    """same_tex: стиль дробей и пробелы в строке — не правка, абзацы — правка."""
+
+    def test_style_and_spaces_ignored(self):
+        from .displaystyle import enlarge_fractions, same_tex
+        src = r'Решите $ \frac{1}{x-5}=2$.  Ответ:  $x$.'
+        self.assertTrue(same_tex(src, enlarge_fractions(src)))
+        self.assertTrue(same_tex(r'$\begin{cases}\frac{1}{x+y}=1\end{cases}$',
+                                 r'$\begin{cases}\dfrac{1}{x+y}=1\end{cases}$'))
+
+    def test_paragraph_break_is_a_change(self):
+        from .displaystyle import same_tex, style_key
+        one = 'Первый шаг. Второй шаг.'
+        two = 'Первый шаг.\n\nВторой шаг.'
+        self.assertFalse(same_tex(two, one))
+        self.assertEqual(style_key(one), style_key(two))
+
+
+class LegacyHashTests(TestCase):
+    def test_legacy_raw_hash_of_text_before_enlarge(self):
+        from . import content_tags as ct
+        source = r'Решите $\frac{1}{x-5}=2$ и $2^{\frac{x-1}{2}}=4$.'
+        legacy = ct.text_hash(source, raw=True)
+        task = Task.objects.create(text_latex=source)
+        task.subitems.create(
+            order=1, text_latex=r'$\begin{cases}\frac{1}{x+y}=1\end{cases}$')
+        sub_src = r'$\begin{cases}\frac{1}{x+y}=1\end{cases}$'
+        legacy_full = ct.text_hash(source, [sub_src], raw=True)
+        task = Task.objects.get(pk=task.pk)
+        self.assertNotEqual(ct.task_text_hash(task, raw=True), legacy_full)
+        self.assertEqual(ct.stale_tasks({str(task.pk): []},
+                                        {str(task.pk): legacy_full}), set())
+        self.assertNotEqual(legacy, legacy_full)
