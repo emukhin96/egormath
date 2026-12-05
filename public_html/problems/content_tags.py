@@ -17,6 +17,7 @@ from django.db import transaction
 
 from .content_data import (CONTENT_FACET_CODE, CONTENT_GROUPS,
                            content_codes)
+from .displaystyle import style_key
 from .latex_utils import loads_neuro_json
 
 # Сколько символов условия и решения отдаём модели на задачу: длиннее —
@@ -151,15 +152,21 @@ PARAM_TAG_NAME = 'задача с параметром'
 HASHES_NAME = 'hashes.json'
 
 
-def text_hash(text, subitem_texts=()):
-    """Отпечаток условия: разметка привязана к тексту, на котором сделана."""
-    src = (text or '') + '\x00' + '\x00'.join(t or '' for t in subitem_texts)
+def text_hash(text, subitem_texts=(), *, raw=False):
+    """Отпечаток условия: разметка привязана к тексту, на котором сделана.
+
+    Без стиля дробей (style_key): \\displaystyle и \\dfrac, которые добавляет
+    сохранение задачи, — не правка условия. ``raw=True`` — прежний отпечаток
+    сырого текста, им подписаны файлы разметки до PR #393.
+    """
+    norm = (lambda t: t or '') if raw else style_key
+    src = norm(text) + '\x00' + '\x00'.join(norm(t) for t in subitem_texts)
     return hashlib.sha1(src.encode('utf-8')).hexdigest()[:16]
 
 
-def task_text_hash(task):
+def task_text_hash(task, *, raw=False):
     return text_hash(task.text_latex,
-                     [s.text_latex for s in task.subitems.all()])
+                     [s.text_latex for s in task.subitems.all()], raw=raw)
 
 
 def stale_tasks(labels, hashes):
@@ -168,7 +175,8 @@ def stale_tasks(labels, hashes):
     stale = set()
     tasks = Task.objects.filter(pk__in=list(labels)).prefetch_related('subitems')
     for task in tasks:
-        if hashes.get(str(task.pk)) != task_text_hash(task):
+        if hashes.get(str(task.pk)) not in (task_text_hash(task),
+                                            task_text_hash(task, raw=True)):
             stale.add(task.pk)
     return stale
 

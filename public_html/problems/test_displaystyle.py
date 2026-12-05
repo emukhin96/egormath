@@ -212,3 +212,43 @@ class ExternalAnswersCompareTests(TestCase):
         item = worksheet.items.get(task__isnull=False)
         self.assertEqual(item.task_id, task.pk)
         self.assertFalse(Task.objects.filter(variant_of=task).exists())
+
+
+class TextFingerprintTests(TestCase):
+    """Сопоставление черновика корпуса и отпечаток разметки CONTENT
+    не видят стиль дробей (ревью PR #393)."""
+
+    def test_corpus_pairs_by_text_after_enlarge(self):
+        from worksheets.corpus import _pair_draft_tasks
+        from worksheets.models import Worksheet, WorksheetItem
+        from .tests import make_teacher
+        teacher = make_teacher('corpus_ds')
+        sheet = Worksheet.objects.create(title='Листок', owner=teacher)
+        heavy = Task.objects.create(text_latex=r'Решите $\frac{1}{x-5}=2$.')
+        other = Task.objects.create(text_latex='Другая задача.')
+        WorksheetItem.objects.create(worksheet=sheet, task=heavy, order=10)
+        WorksheetItem.objects.create(worksheet=sheet, task=other, order=20)
+        draft = {'elements': [
+            {'kind': 'task', 'text': r'Решите $\frac{1}{x-5}=2$.'}]}
+        pairs = _pair_draft_tasks(draft, sheet)
+        self.assertEqual([item.task_id for _, item in pairs], [heavy.pk])
+
+    def test_stale_tasks_ignore_style_and_accept_legacy_hash(self):
+        from . import content_tags as ct
+        source = r'Решите $\frac{1}{x-5}=2$.'
+        before = ct.text_hash(source)
+        legacy = ct.text_hash(source, raw=True)
+        task = Task.objects.create(text_latex=source)
+        task.refresh_from_db()
+        self.assertNotEqual(task.text_latex, source)
+        self.assertEqual(ct.stale_tasks({str(task.pk): []},
+                                        {str(task.pk): before}), set())
+        plain = Task.objects.create(text_latex='Текст без формул.')
+        self.assertEqual(
+            ct.stale_tasks({str(plain.pk): []},
+                           {str(plain.pk): ct.task_text_hash(plain, raw=True)}),
+            set())
+        self.assertNotEqual(legacy, ct.text_hash('Другой текст', raw=True))
+        self.assertEqual(ct.stale_tasks({str(task.pk): []},
+                                        {str(task.pk): ct.text_hash('x')}),
+                         {task.pk})
