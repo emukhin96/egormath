@@ -145,6 +145,13 @@ def _exponents(m, textstyle=True):
     return ''.join(out), heavy
 
 
+def _with_displaystyle(m):
+    """«\\displaystyle » в начало формулы; ведущий пробел остаётся на месте,
+    чтобы правку можно было снять обратно (unstyle_candidates)."""
+    body = m.lstrip()
+    return m[:len(m) - len(body)] + '\\displaystyle ' + body
+
+
 def _inline(m, textstyle=True):
     """Правило A для строчной формулы."""
     if '\\displaystyle' in m:
@@ -154,13 +161,13 @@ def _inline(m, textstyle=True):
         outside = _ENV.sub('', m)
         if any(not (_is_atom(n) and _is_atom(d))
                for _, n, d in _top_fracs(outside)):
-            return '\\displaystyle ' + m.lstrip()
+            return _with_displaystyle(m)
         return m
     new, heavy = _exponents(m, textstyle)
     if (heavy or _heavy_frac_01_11(m)
             or any(not (_is_atom(n) and _is_atom(d))
                    for _, n, d in _top_fracs(m))):
-        return '\\displaystyle ' + new.lstrip()
+        return _with_displaystyle(new)
     return m
 
 
@@ -258,7 +265,7 @@ def unstyle_candidates(text):
     отпечатков): сам текст; без «\\displaystyle » в начале строчных формул
     и «\\textstyle » в показателях; то же плюс \\dfrac → \\frac."""
     text = text or ''
-    plain = re.sub(r'(?<!\$)(\$|\\\()\\displaystyle ', r'\1', text)
+    plain = re.sub(r'(?<!\$)(\$|\\\()(\s*)\\displaystyle ', r'\1\2', text)
     plain = plain.replace('^{\\textstyle ', '^{')
     return list(dict.fromkeys(
         [text, plain, re.sub(r'\\dfrac(?![A-Za-z])', r'\\frac', plain)]))

@@ -287,3 +287,22 @@ class LegacyHashTests(TestCase):
         self.assertEqual(ct.stale_tasks({str(task.pk): []},
                                         {str(task.pk): legacy_full}), set())
         self.assertNotEqual(legacy, legacy_full)
+
+
+class LeadingSpaceTests(TestCase):
+    """Ведущий пробел формулы сохраняется: старый отпечаток разметки
+    совпадает после пересохранения (ревью PR #393)."""
+
+    def test_leading_space_kept(self):
+        self.assertEqual(enlarge_fractions(r'\( \frac{a+b}{c} \)'),
+                         r'\( \displaystyle \frac{a+b}{c} \)')
+
+    def test_legacy_hash_with_leading_space(self):
+        from . import content_tags as ct
+        source = r'Найдите \( \frac{a+b}{c} \).'
+        legacy = ct.text_hash(source, raw=True)
+        task = Task.objects.create(text_latex=source)
+        task = Task.objects.get(pk=task.pk)
+        self.assertNotEqual(task.text_latex, source)
+        self.assertEqual(ct.stale_tasks({str(task.pk): []},
+                                        {str(task.pk): legacy}), set())
