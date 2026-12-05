@@ -172,11 +172,12 @@ def task_text_hash(task, *, raw=False):
 def _known_hashes(task):
     """Отпечаток условия и прежние сырые отпечатки (файлы разметки до
     PR #393) — в том числе текста до автоматических \\displaystyle,
-    \\textstyle и \\dfrac: их дописывает сохранение задачи, это не правка."""
+    \\textstyle, \\dfrac и \\leqslant: их дописывает сохранение задачи,
+    это не правка."""
     subs = [s.text_latex for s in task.subitems.all()]
     variants = [unstyle_candidates(t) for t in [task.text_latex] + subs]
     known = {task_text_hash(task)}
-    for k in range(3):
+    for k in range(max(len(v) for v in variants)):
         parts = [v[min(k, len(v) - 1)] for v in variants]
         known.add(text_hash(parts[0], parts[1:], raw=True))
     return known

@@ -156,5 +156,6 @@ class MaterialImageTests(TestCase):
         picture = task.images.create(image='task_images/ray.png', order=1)
         html = render_to_string('problems/_task_answers.html', {'task': task})
         self.assertNotIn(r'\taskpic', html)
-        self.assertIn(r'$x\ge1$', html)
+        # Сохранение переводит \ge в \geqslant (relations.py).
+        self.assertIn(r'$x\geqslant1$', html)
         self.assertEqual(html.count(reverse('task_image_file', args=[picture.pk])), 1)
