@@ -170,3 +170,45 @@ class TextbookRecommitTests(TestCase):
             payload, user=teacher, title='Партия 2', source_title='Задачник',
             source_author='Автор')
         self.assertIn(ALREADY_IMPORTED_WARNING, again.drafts.get().warnings)
+
+
+class ExternalAnswersCompareTests(TestCase):
+    """Ответы из внешнего списка/.tex сравниваются без стиля дробей
+    (ревью PR #393): иначе ложный «конфликт» и лишние локальные копии."""
+
+    def test_bulk_answers_same_after_enlarge(self):
+        from django.urls import reverse
+        from .models import Source, TaskSource
+        from .tests import make_teacher
+        teacher = make_teacher('bulk_ds')
+        self.client.force_login(teacher)
+        source = Source.objects.create(title='Задачник ДС')
+        task = Task.objects.create(text_latex='Задача', created_by=teacher)
+        TaskSource.objects.create(task=task, source=source, number='1')
+        text = r'1. $\frac{x+1}{2}$'
+        url = reverse('bulk_answers')
+        self.client.post(url, {'source': source.pk, 'answers': text,
+                               'action': 'apply'})
+        task.refresh_from_db()
+        self.assertIn(r'\displaystyle', task.answer_latex)
+        response = self.client.post(url, {'source': source.pk, 'answers': text,
+                                          'action': 'preview'})
+        self.assertEqual([r['status'] for r in response.context['rows']],
+                         ['same'])
+
+    def test_tex_import_same_answer_keeps_shared_task(self):
+        from worksheets.import_tex import create_worksheet, parse_tex
+        from .tests import make_invited_teacher, make_teacher
+        editor = make_teacher('editor_ds')
+        guest = make_invited_teacher('guest_ds')
+        task = Task.objects.create(
+            text_latex='Найдите корень.', answer_latex=r'$\frac{a+1}{2}$',
+            created_by=editor, is_shared=True)
+        tex = ('\\begin{document}\n\\task{0}{0}{Найдите корень.}\n'
+               '\\end{document}')
+        worksheet, _ = create_worksheet(
+            parse_tex(tex), owner=guest,
+            overrides={0: {'answer': r'$\frac{a+1}{2}$'}})
+        item = worksheet.items.get(task__isnull=False)
+        self.assertEqual(item.task_id, task.pk)
+        self.assertFalse(Task.objects.filter(variant_of=task).exists())

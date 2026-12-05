@@ -7,7 +7,7 @@
 
 import re
 
-from problems.displaystyle import style_key
+from problems.displaystyle import same_tex, style_key
 from problems.latex_utils import split_items
 from problems.models import Task, TaskSubitem
 from problems.rubricator import (GRADE_LEVEL_TO_CODE, set_grade_bands,
@@ -397,13 +397,18 @@ def create_worksheet(parsed, owner, title='', overrides=None):
                 # Ответы/решения можно горячо править и у существующих
                 # задач (класс/тему/звёзды существующих не трогаем).
                 subs = list(task.subitems.all())
+                # Сравнение без стиля дробей: сохранение задачи добавляет
+                # \displaystyle/\dfrac, а в .tex их нет — это не правка.
                 changed = (
-                    ('answer' in extra and extra['answer'] != task.answer_latex)
+                    ('answer' in extra
+                     and not same_tex(extra['answer'], task.answer_latex))
                     or ('solution' in extra
-                        and extra['solution'] != task.solution_latex)
-                    or any((j in sub_answers and sub_answers[j] != sub.answer_latex)
+                        and not same_tex(extra['solution'], task.solution_latex))
+                    or any((j in sub_answers
+                            and not same_tex(sub_answers[j], sub.answer_latex))
                            or (j in sub_solutions
-                               and sub_solutions[j] != sub.solution_latex)
+                               and not same_tex(sub_solutions[j],
+                                                sub.solution_latex))
                            for j, sub in enumerate(subs)))
                 if changed and not can_edit_task(owner, task):
                     # Общую задачу приглашённый учитель не меняет: его правки
@@ -416,11 +421,12 @@ def create_worksheet(parsed, owner, title='', overrides=None):
                             worksheet=worksheet, task_id=src_pk).update(task_id=copy_pk)
                     subs = list(task.subitems.all())
                 updates = []
-                if 'answer' in extra and extra['answer'] != task.answer_latex:
+                if ('answer' in extra
+                        and not same_tex(extra['answer'], task.answer_latex)):
                     task.answer_latex = extra['answer']
                     updates.append('answer_latex')
                 if ('solution' in extra
-                        and extra['solution'] != task.solution_latex):
+                        and not same_tex(extra['solution'], task.solution_latex)):
                     task.solution_latex = extra['solution']
                     updates.append('solution_latex')
                 if updates:
@@ -429,11 +435,11 @@ def create_worksheet(parsed, owner, title='', overrides=None):
                     for j, sub in enumerate(subs):
                         sub_updates = []
                         if (j in sub_answers
-                                and sub_answers[j] != sub.answer_latex):
+                                and not same_tex(sub_answers[j], sub.answer_latex)):
                             sub.answer_latex = sub_answers[j]
                             sub_updates.append('answer_latex')
                         if (j in sub_solutions
-                                and sub_solutions[j] != sub.solution_latex):
+                                and not same_tex(sub_solutions[j], sub.solution_latex)):
                             sub.solution_latex = sub_solutions[j]
                             sub_updates.append('solution_latex')
                         if sub_updates:
