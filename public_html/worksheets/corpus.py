@@ -9,6 +9,7 @@ from django.core.files.base import ContentFile
 from django.db import transaction
 from django.db.models import Q
 
+from problems.displaystyle import style_key
 from problems.math_prose import unwrap_math_prose
 from problems.models import ExamItem, Source, Task, TaskImage, TaskSource, Topic
 from problems.rubricator import (GRADE_LEVEL_TO_CODE, set_grade_bands,
@@ -142,13 +143,15 @@ def _pair_draft_tasks(draft, worksheet):
         .select_related('task').order_by('order', 'pk'))
     if len(elements) == len(items):
         return list(zip(elements, items))
+    # Текст — без стиля дробей: сохранение задачи добавляет \displaystyle
+    # и \dfrac (problems/displaystyle.py), а в черновике их нет.
     by_text = {}
     for item in items:
-        by_text.setdefault((item.task.text_latex or '').strip(), []).append(item)
+        by_text.setdefault(style_key(item.task.text_latex), []).append(item)
     pairs = []
     used = set()
     for el in elements:
-        text = (el.get('text') or '').strip()
+        text = style_key(el.get('text'))
         bucket = by_text.get(text) or []
         item = next((it for it in bucket if it.pk not in used), None)
         if item is None:

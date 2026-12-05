@@ -7,6 +7,7 @@ from django.core.validators import FileExtensionValidator
 from django.db import models, transaction
 from PIL import Image
 
+from .displaystyle import enlarge_fields
 from .latex_utils import strip_latex
 from .source_meta import SUBJECT_CHOICES as SOURCE_SUBJECT_CHOICES
 
@@ -429,6 +430,9 @@ class Task(models.Model):
         return dict(self.GRADE_CHOICES).get(opt, str(opt))
 
     def save(self, *args, **kwargs):
+        # Крупные дроби — правило 01.11 (problems/displaystyle.py): при
+        # импорте и любом сохранении, чтобы новые задачи не приходили мелкими.
+        enlarge_fields(self, kwargs.get('update_fields'))
         self.text_plain = strip_latex(self.text_latex)
         # При частичном сохранении text_plain едет вместе с text_latex
         update_fields = kwargs.get('update_fields')
@@ -723,6 +727,10 @@ class TaskSubitem(models.Model):
         verbose_name = 'Подпункт задачи'
         verbose_name_plural = 'Подпункты задач'
         ordering = ['order', 'id']
+
+    def save(self, *args, **kwargs):
+        enlarge_fields(self, kwargs.get('update_fields'))
+        super().save(*args, **kwargs)
 
     def __str__(self):
         return f'Задача #{self.task_id}, подпункт {self.order}: ' \

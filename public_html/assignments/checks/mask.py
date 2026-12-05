@@ -1476,6 +1476,8 @@ def _draft_mask(answer, condition="", exam_codes=None, *, source_number="", subi
                     subitem_label=subitem_label)
     if ege is not None:
         return ege
+    # Стиль формулы (\displaystyle при сохранении задачи) — не часть ответа.
+    answer = re.sub(r'\\(?:display|text)style(?![A-Za-z])\s*', '', answer or '')
     kind = formats.oge_kind(exam_codes)
     if kind == '':
         return ''
@@ -1484,7 +1486,6 @@ def _draft_mask(answer, condition="", exam_codes=None, *, source_number="", subi
         text = text.replace('{,}', ',')
         candidate = f'{{{{{kind}: {text}}}}}'
         return candidate if parse_mask(candidate).is_valid else ''
-    answer = (answer or '').replace('\\displaystyle', '')
     answer = answer.replace('\\operatorname{tg}', '\\tan')
     answer = answer.replace('\\operatorname{ctg}', '\\cot')
     numeric_set = _numeric_math_set(answer, condition)

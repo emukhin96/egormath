@@ -30,6 +30,7 @@ from .forms import (TaskForm, TaskImageFormSet, TaskSourceFormSet,
                     TaskSubitemFormSet, TextbookBundleUploadForm,
                     TextbookDraftReviewForm, TextbookImageArchiveForm)
 from .import_groups import group_import_batches
+from .displaystyle import same_tex
 from .models import (Source, Tag, Task, TaskImage, TaskSource, TaskSubitem,
                      TextbookImportAsset, TextbookImportBatch,
                      TextbookTaskDraft, Topic, topic_tree)
@@ -765,7 +766,7 @@ def bulk_answers(request):
             status = 'notfound'
         elif not task.answer_latex.strip():
             status = 'new'
-        elif task.answer_latex.strip() == answer:
+        elif same_tex(task.answer_latex, answer):
             status = 'same'
         else:
             status = 'conflict'
