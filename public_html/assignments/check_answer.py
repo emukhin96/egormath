@@ -58,6 +58,8 @@ _FUNCTION_COMMANDS = {
     'sin': 'sin', 'cos': 'cos', 'tg': 'tan', 'tan': 'tan', 'ctg': 'cot', 'cot': 'cot',
     'arcsin': 'arcsin', 'arccos': 'arccos', 'arctg': 'arctan', 'arctan': 'arctan',
     'arcctg': 'arccot', 'arccot': 'arccot',
+    # Логарифмы буквами: «lg7», «ln 2», «log_2 8» (ревизия Зива 06.12.2026).
+    'lg': 'lg', 'ln': 'ln', 'log': 'log',
 }
 _FUNCTION_NAMES = '|'.join(sorted(_FUNCTION_COMMANDS, key=len, reverse=True))
 # Имена SymPy (asin) понимаем только в оболочке: буквами «acos» — это и a·cos.
@@ -74,21 +76,26 @@ _WRAPPED_FUNCTION_RE = re.compile(
 _FUNCTION_COMMAND_RE = re.compile(rf'\\({_FUNCTION_NAMES})(?![A-Za-z])')
 _BARE_FUNCTION_RE = re.compile(
     rf'(?<![A-Za-z\\])({_FUNCTION_NAMES})(?![A-Za-z])'
-    r'(?=\s*(?:\^\s*(?:\{[^{}]*\}|[+-]?\d+)\s*)?[0-9A-Za-zα-ωπ(\[{\\.])')
+    r'(?=\s*(?:_\s*(?:\{[^{}]*\}|\d+)\s*)?(?:\^\s*(?:\{[^{}]*\}|[+-]?\d+)\s*)?'
+    r'[0-9A-Za-zα-ωπ(\[{\\.])')
 # Остаток имени функции после нормализации — слово, где имя склеено с
 # другими буквами или набрано иначе: Arccos, sinx, acos. Голое имя (tg, cot,
 # arc) осталось без аргумента и сознательно читается произведением t·g.
 _LETTER_RUN_RE = re.compile(r'(?<![A-Za-z\\])[A-Za-z]+')
-_FUNCTION_PART_RE = re.compile(r'arc|sin|cos|tg|tan|cot', re.I)
+_FUNCTION_PART_RE = re.compile(r'arc|sin|cos|tg|tan|cot|ln|lg|log', re.I)
 _PRODUCT_NAMES = frozenset(_FUNCTION_COMMANDS) | {'arc'}
+_BARE_LOG_DIGIT_RE = re.compile(r'(?<![A-Za-z\\])log\d')
 
 
 def _function_commands(text):
     def command(match):
         name = match[match.lastindex]
+        following = match.string[match.end():match.end() + 1]
+        if name == 'log' and following.isdigit():
+            # «log2 8» — основание или аргумент? Не угадываем: unrecognized_function.
+            return match[0]
         result = '\\' + (_FUNCTION_COMMANDS.get(name) or _SYMPY_COMMANDS[name])
         # Пробел нужен только перед буквой: \tan x, а не \tanx.
-        following = match.string[match.end():match.end() + 1]
         return result + ' ' if following.isalpha() else result
 
     for rx in (_WRAPPED_FUNCTION_RE, _FUNCTION_COMMAND_RE, _BARE_FUNCTION_RE):
@@ -102,8 +109,11 @@ def unrecognized_function(text):
     Такой ввод разбирается как произведение букв (Arccos → A·r·c·c·o·s),
     и «неверно» по нему было бы ложным: решение остаётся за учителем.
     """
+    text = normalize(text)
+    if _BARE_LOG_DIGIT_RE.search(text):
+        return True
     return any(run not in _PRODUCT_NAMES and _FUNCTION_PART_RE.search(run)
-               for run in _LETTER_RUN_RE.findall(normalize(text)))
+               for run in _LETTER_RUN_RE.findall(text))
 
 
 # «arccos 1/6» без скобок по правилам LaTeX — arccos(1)/6, но так ученик
@@ -147,7 +157,39 @@ def normalize(text):
     text = _DECIMAL_COMMA_RE.sub('.', text)
     text = _function_commands(text)
     text = re.sub(r'\s+', ' ', text).strip()
+    text = _ROOT_SIGN_RE.sub(_root_sign, text)
+    text = _SPACED_MIXED_RE.sub(_spaced_mixed, text)
     return text
+
+
+# «5 1/3», «−1 4/7» — смешанное число через пробел, как 5\frac{1}{3}: целая
+# часть, пробел, правильная дробь из цифр. Знак перед целой частью — знак
+# всего числа (numeric.unmix и parse_number читают -1\frac{4}{7} как
+# -(1+4/7)). Неправильная дробь («5 4/3») и соседство с буквой, степенью или
+# другой дробью («2/5 1/3», «5 1/3x») — не смешанное число, их не трогаем.
+_SPACED_MIXED_RE = re.compile(
+    r'(?<![\w.^_\\}/])(\d+) (\d+)/(\d+)(?![\w^({\\/]|\.\d)')
+
+
+def _spaced_mixed(match):
+    whole, numerator, denominator = match[1], int(match[2]), int(match[3])
+    if not 0 < numerator < denominator:
+        return match[0]
+    return f'{whole}\\frac{{{numerator}}}{{{denominator}}}'
+
+
+# Знак корня «√» с телефона или из копирования: «√17» — корень из всего
+# числа (как sqrt17), «√(…)» — из скобки, иначе — команда \sqrt с её
+# обычным аргументом (√{x+1}, √x).
+_ROOT_SIGN_RE = re.compile(r'√\s*(?:(\d+(?:\.\d+)?)(?![\w(^.])|(\())?')
+
+
+def _root_sign(match):
+    if match[1]:
+        return f'\\sqrt{{{match[1]}}}'
+    if match[2]:
+        return ' sqrt('
+    return '\\sqrt '
 
 
 def _compact(text):
