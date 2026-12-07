@@ -43,6 +43,12 @@ class BareNotationTests(SimpleTestCase):
         self.assertVerdicts(r'{{number: 2\sqrt{17}+1}}', ok=['2sqrt17+1', '2√17+1', '1+2√17'])
         self.assertVerdicts(r'{{number: 1.5}}', ok=['sqrt2.25', '√2,25'])
         self.assertVerdicts(r'{{number: \frac{\sqrt{17}}{2}}}', ok=['sqrt17/2', '√17/2'])
+        # Многозначное число с буквой или степенью за ним: √16·x или √(16x)?
+        # Решает учитель, а не чтение LaTeX \sqrt 16x = 6x.
+        self.assertVerdicts('{{expression: 6x}}', unknown=['√16x', 'sqrt16x'])
+        self.assertVerdicts('{{expression: 2a}}', unknown=['√12a'])
+        self.assertVerdicts('{{number: 17}}', unknown=['√17^2', 'sqrt17^2'])
+        self.assertVerdicts('{{expression: 4x}}', ok=['√16 x', '√{16}x', 'sqrt(16)x'])
         # Однозначная цифра и LaTeX-команда — по-прежнему по правилам LaTeX.
         self.assertVerdicts(r'{{expression: \sqrt{2}x}}', ok=['sqrt2x', '√2x'])
         self.assertVerdicts('{{number: 6}}', ok=[r'\sqrt16'])

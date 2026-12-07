@@ -82,7 +82,7 @@ _BARE_FUNCTION_RE = re.compile(
 # другими буквами или набрано иначе: Arccos, sinx, acos. Голое имя (tg, cot,
 # arc) осталось без аргумента и сознательно читается произведением t·g.
 _LETTER_RUN_RE = re.compile(r'(?<![A-Za-z\\])[A-Za-z]+')
-_FUNCTION_PART_RE = re.compile(r'arc|sin|cos|tg|tan|cot|ln|lg|log', re.I)
+_FUNCTION_PART_RE = re.compile(r'arc|sin|cos|tg|tan|cot|ln|lg|log|sqrt', re.I)
 _PRODUCT_NAMES = frozenset(_FUNCTION_COMMANDS) | {'arc'}
 # «log2 8», «log 2 8»: основание или аргумент — не угадываем.
 _BARE_LOG_DIGIT_RE = re.compile(r'(?<![A-Za-z\\])log\s*\d')
@@ -111,7 +111,10 @@ def unrecognized_function(text):
     Такой ввод разбирается как произведение букв (Arccos → A·r·c·c·o·s),
     и «неверно» по нему было бы ложным: решение остаётся за учителем.
     """
-    text = normalize(text)
+    from .checks.expressions import normalize_roots
+    # Однозначный текстовый sqrt (sqrt(…), sqrt17) уже стал \sqrt; оставшийся
+    # (sqrt17x, sqrt17^2) — неоднозначная запись, а не произведение букв.
+    text = normalize_roots(normalize(text))
     if _BARE_LOG_DIGIT_RE.search(text):
         return True
     return any(run not in _PRODUCT_NAMES and _FUNCTION_PART_RE.search(run)
@@ -181,9 +184,11 @@ def _spaced_mixed(match):
 
 
 # Знак корня «√» с телефона или из копирования: «√17» — корень из всего
-# числа (как sqrt17), «√(…)» — из скобки, иначе — команда \sqrt с её
-# обычным аргументом (√{x+1}, √x).
-_ROOT_SIGN_RE = re.compile(r'√\s*(?:(\d+(?:\.\d+)?)(?![\w(^.])|(\())?')
+# числа (как sqrt17), «√(…)» — из скобки. Многозначное число с буквой,
+# степенью или скобкой за ним («√16x»: √16·x или √(16x)?) остаётся текстовым
+# sqrt16x — unrecognized_function отдаёт его учителю, а не \sqrt 16x = 6x.
+# Иначе — команда \sqrt с её обычным аргументом (√{x+1}, √x, √3x).
+_ROOT_SIGN_RE = re.compile(r'√\s*(?:(\d+(?:\.\d+)?)(?![\w(^.])|(\()|(\d{2,}))?')
 
 
 def _root_sign(match):
@@ -191,6 +196,8 @@ def _root_sign(match):
         return f'\\sqrt{{{match[1]}}}'
     if match[2]:
         return ' sqrt('
+    if match[3]:
+        return ' sqrt' + match[3]
     return '\\sqrt '
 
 
