@@ -84,15 +84,17 @@ _BARE_FUNCTION_RE = re.compile(
 _LETTER_RUN_RE = re.compile(r'(?<![A-Za-z\\])[A-Za-z]+')
 _FUNCTION_PART_RE = re.compile(r'arc|sin|cos|tg|tan|cot|ln|lg|log', re.I)
 _PRODUCT_NAMES = frozenset(_FUNCTION_COMMANDS) | {'arc'}
-_BARE_LOG_DIGIT_RE = re.compile(r'(?<![A-Za-z\\])log\d')
+# «log2 8», «log 2 8»: основание или аргумент — не угадываем.
+_BARE_LOG_DIGIT_RE = re.compile(r'(?<![A-Za-z\\])log\s*\d')
 
 
 def _function_commands(text):
     def command(match):
         name = match[match.lastindex]
         following = match.string[match.end():match.end() + 1]
-        if name == 'log' and following.isdigit():
-            # «log2 8» — основание или аргумент? Не угадываем: unrecognized_function.
+        if name == 'log' and _BARE_LOG_DIGIT_RE.match(match.string, match.start()):
+            # «log2 8», «log 2 8» — основание или аргумент? Не угадываем:
+            # unrecognized_function отдаёт такой ввод учителю.
             return match[0]
         result = '\\' + (_FUNCTION_COMMANDS.get(name) or _SYMPY_COMMANDS[name])
         # Пробел нужен только перед буквой: \tan x, а не \tanx.

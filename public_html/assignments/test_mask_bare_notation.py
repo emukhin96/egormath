@@ -54,8 +54,9 @@ class BareNotationTests(SimpleTestCase):
         self.assertVerdicts(r'{{number: 2\ln 3}}', ok=['2ln3', 'ln9', 'ln 9'], wrong=['ln3'])
         self.assertVerdicts(r'{{number: \log_2 8}}', ok=['log_2 8', 'log_{2}8', '3'],
                             wrong=['log_2 4'])
-        # «log2 8»: основание это или аргумент — не угадываем.
-        self.assertVerdicts(r'{{number: 3}}', unknown=['log2 8'])
+        # «log2 8», «log 2 8»: основание это или аргумент — не угадываем.
+        self.assertVerdicts(r'{{number: 3}}', unknown=['log2 8', 'log 2 8', 'log  2 8'])
+        self.assertVerdicts(r'{{number: \log_2 8}}', unknown=['log 2 8'])
         # «lnx» склеено, как «sinx»: не произведение букв, а решение учителя.
         self.assertVerdicts(r'{{expression: \ln x + 1 | positive: x}}',
                             ok=['ln x+1', '1+ln(x)'], unknown=['lnx+1'])
