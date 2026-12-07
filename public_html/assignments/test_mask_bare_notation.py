@@ -48,6 +48,9 @@ class BareNotationTests(SimpleTestCase):
         self.assertVerdicts('{{expression: 6x}}', unknown=['√16x', 'sqrt16x'])
         self.assertVerdicts('{{expression: 2a}}', unknown=['√12a'])
         self.assertVerdicts('{{number: 17}}', unknown=['√17^2', 'sqrt17^2'])
+        self.assertVerdicts(r'{{expression: \sqrt{2.5}x}}',
+                            unknown=['√2.5x', '√2,5x', 'sqrt2.5x'], ok=['√2.5 x'])
+        self.assertVerdicts('{{number: 1.5}}', unknown=['√1.5^2'])
         self.assertVerdicts('{{expression: 4x}}', ok=['√16 x', '√{16}x', 'sqrt(16)x'])
         # Однозначная цифра и LaTeX-команда — по-прежнему по правилам LaTeX.
         self.assertVerdicts(r'{{expression: \sqrt{2}x}}', ok=['sqrt2x', '√2x'])
