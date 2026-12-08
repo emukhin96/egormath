@@ -110,7 +110,11 @@ def normalize_roots(text):
             break
         text = (text[:match.start()] + r'\sqrt{' + text[match.end():end-1]
                 + '}' + text[end:])
-    # В текстовом sqrt2 однозначен один знак; для sqrt16 нужны скобки.
+    # Текстовый sqrt без скобок берёт число целиком: sqrt17 — корень из 17
+    # (ревизия Зива 06.12.2026), sqrt2.25 — из 2,25. Буква, степень или
+    # скобка сразу за числом (sqrt17x, sqrt17^2) делают запись неоднозначной.
+    text = re.sub(r'(?<![A-Za-z\\])sqrt\s*([0-9]+(?:\.[0-9]+)?)(?![0-9.A-Za-z(^])',
+                  lambda m: r'\sqrt{' + m[1] + '}', text)
     text = re.sub(r'(?<![A-Za-z\\])sqrt\s*([0-9])(?![0-9.])',
                   lambda m: r'\sqrt{' + m[1] + '}', text)
     # \sqrt12 означает sqrt(1)*2, а sqrt(12) — корень из двенадцати.
@@ -729,6 +733,68 @@ def _number_value(node):
     if node.data == 'group_round_parentheses' and len(_subtrees(node)) == 1:
         return _number_value(_subtrees(node)[0])
     return None
+
+
+def _fractional_exponent(node):
+    """Показатель — дробь (1/2, \\frac{1}{3}, 0.5) или содержит её."""
+    value = _number_value(node)
+    if value is not None:
+        return value.denominator != 1
+    return _is_tree(node) and any(
+        sub.data in ('div', 'fraction') or _fractional_exponent(sub)
+        for sub in _subtrees(node) if sub.data != '_ambig')
+
+
+def _negative_exponent(node):
+    node = _unwrap(node)
+    while _is_tree(node) and node.data == 'group_round_parentheses' and len(_subtrees(node)) == 1:
+        node = _unwrap(_subtrees(node)[0])
+    value = _number_value(node)
+    return value < 0 if value is not None else _is_unary_minus(node)
+
+
+def _has_root(node):
+    """В поддереве есть корень или дробная степень. Неоднозначный разбор —
+    только если корень есть во всех толкованиях."""
+    if not _is_tree(node):
+        return False
+    if node.data == '_ambig':
+        return all(_has_root(c) for c in node.children)
+    if node.data == 'square_root':
+        return True
+    if node.data == 'superscript':
+        operands = _operands(node)
+        if len(operands) == 2 and _fractional_exponent(operands[1]):
+            return True
+    return any(_has_root(c) for c in _subtrees(node))
+
+
+def _root_in_denominator(node):
+    if not _is_tree(node):
+        return False
+    if node.data == '_ambig':
+        return all(_root_in_denominator(c) for c in node.children)
+    operands = _operands(node)
+    if node.data in ('div', 'fraction') and len(operands) == 2 and _has_root(operands[1]):
+        return True
+    if node.data == 'superscript' and len(operands) == 2 and _negative_exponent(operands[1]) \
+            and (_has_root(operands[0]) or _fractional_exponent(operands[1])):
+        return True
+    return any(_root_in_denominator(c) for c in _subtrees(node))
+
+
+def root_in_denominator(text):
+    """Корень в знаменателе записи: 5/(4√5), \\frac{1}{\\sqrt[3]{2}+1}, 5^{-1/2}.
+
+    Для simplify с опцией rational («освободитесь от иррациональности в
+    знаменателе», Зив 27107, 26401): такая запись — само условие, а не ответ.
+    True/False; None — запись не разобралась (решает остальная проверка).
+    Только Lark-дерево, без SymPy: проверка идёт в основном процессе.
+    """
+    tree = raw_tree(text)
+    if tree is None:
+        return None
+    return _root_in_denominator(tree)
 
 
 def _is_symbol_token(child):

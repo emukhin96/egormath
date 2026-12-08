@@ -137,7 +137,7 @@ class RatioQuotientTests(SimpleTestCase):
         value = '6sqrt(2)/7sqrt(2)'
         self.assertEqual(check_slot(slot, value), 'wrong')
         self.assertEqual(check_slot(self.slot('12:7'), value), 'ok')
-        # Текстовая многозначная запись не угадывается как корень или произведение.
+        # Текстовый sqrt без скобок берёт число целиком: √16 = 4, √2,25 = 1,5 — не 6:7.
         for value in ('sqrt16', 'sqrt2.25'):
             self.assertEqual(check_slot(slot, value), 'wrong')
 

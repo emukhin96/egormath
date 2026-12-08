@@ -87,6 +87,8 @@ HELP = (
     ('{{parity: чётная}}', 'пресет чётная / нечётная / общего вида '
                            '(к любому пресету можно дописать свои варианты через |)'),
     ('{{simplify: \\frac{2}{a+3}}}', 'выражение: эквивалентно ответу и не менее упрощено'),
+    ('{{simplify: \\frac{\\sqrt{5}}{4} | rational}}', 'то же, и без корней в знаменателе '
+                                                  '(«освободитесь от иррациональности»)'),
     ('{{expression: 2a | positive: a}}', 'любое эквивалентное выражение; a — положительный параметр'),
     ('{{expression: ab/(a+b) | positive: a,b | domain: a<2b}}',
      'эквивалентное выражение при 0<a<2b; параметры и область берутся из условия задачи'),
@@ -157,9 +159,14 @@ class Slot:
     unordered_pair: bool = False
     allow_quotient: bool = False
     strict_equation: bool = False
+    # simplify | rational: корень в знаменателе — не ответ, а условие.
+    rational_denominator: bool = False
     reference_unavailable: bool = False
     tolerance_reference: str = ''
     degree_unit: bool = False
+    # Эталон числа для сверки, если он отличается от показываемого:
+    # {{number: \cot 40}}° сверяется как \cot 40°.
+    check_reference: str = ''
 
     @property
     def name(self):
@@ -327,6 +334,11 @@ def _parse_number(slot, payload):
     if value is None:
         slot.error = 'ответ не разобран как число'
         return
+    reference = _trig_degrees(slot, payload.strip())
+    if reference != payload.strip():
+        degrees = sets.numeric_value(reference)
+        if degrees is not None:
+            value, slot.check_reference = degrees, reference
     slot.data, slot.tolerance, slot.reference = value, tolerance, payload.strip()
 
 
@@ -391,6 +403,11 @@ def _parse_pair(slot, payload):
 
 
 def _parse_formula(slot, payload, *, validate=False):
+    if slot.kind == SIMPLIFY:
+        option = re.search(r'\|\s*rational\s*$', payload)
+        if option:
+            payload = payload[:option.start()].strip()
+            slot.rational_denominator = True
     try:
         slot.data, slot.reference = formulas.parse_reference(
             payload, multiple=slot.kind == EXPRESSIONS, validate=validate,
@@ -472,6 +489,32 @@ def _wrong_angle_unit(slot, value):
 
 
 
+# Голое число аргументом тригонометрической функции: \cot 40, \sin^2 30.
+_TRIG_NUMBER_RE = re.compile(
+    r'(\\(?:sin|cos|tan|cot)(?![A-Za-z])\s*(?:\^\s*(?:\{\s*\d+\s*\}|\d)\s*)?)'
+    r'(\d+(?:\.\d+)?)(?![\d.]|\s*(?:°|\^\s*\{?\s*\\circ|\\degree|\\pi|π|[A-Za-z(]))')
+
+
+def _trig_degrees(slot, text):
+    r"""В числовом поле с «°» после него голые аргументы sin/cos/tg/ctg — градусы.
+
+    Ответ «ctg 40°» — не угол, поэтому знак градуса после поля
+    {{number: \cot 40}}° относится к аргументу функции, а не к значению
+    (ревизия Зива 06.12.2026: такие эталоны считались в радианах). Так же
+    читается и «ctg 40» ученика рядом с напечатанным «°».
+    """
+    if not slot.degree_unit or slot.kind != NUMBER:
+        return text
+    normalized = normalize(text)
+    if not _TRIG_NUMBER_RE.search(normalized):
+        return text
+    return _TRIG_NUMBER_RE.sub(lambda m: m[1] + m[2] + '°', normalized)
+
+
+def _number_reference(slot):
+    return slot.check_reference or slot.reference
+
+
 def _degree_input(slot, value):
     """Повторённые градусы в числовом поле угла, без смены смысла формул."""
     from ..check_answer import MAX_EXPR_LEN
@@ -489,7 +532,11 @@ def _degree_input(slot, value):
         # sin 30° — градусы аргумента функции, а не единица всего ответа.
         # Чистую арифметику проверим дальше вместе с исходными делениями.
         out.append(bare if match and numeric.prepare(bare) is not None else part)
-    return ';'.join(out)
+    value = ';'.join(out)
+    if slot.check_reference:
+        # Эталон с градусами в аргументе функции — ответ «ctg 40» тоже в градусах.
+        value = _trig_degrees(slot, value)
+    return value
 
 
 def _parse_slot(name, payload, index, after, validate_references):
@@ -716,7 +763,7 @@ def _number_needs_worker(slot, value):
     from ..check_answer import MAX_EXPR_LEN, parse_number
     if not (value or '').strip() or len(value) > MAX_EXPR_LEN:
         return False
-    literals = _number_literals(_degree_input(slot, value), slot.reference)
+    literals = _number_literals(_degree_input(slot, value), _number_reference(slot))
     if slot.tolerance not in (None, 0):
         literals += (parse_number(normalize(slot.tolerance_reference)),)
     return any(number is None for number in literals)
@@ -876,11 +923,24 @@ def _check_equation(slot, value):
     return WRONG if all(result == WRONG for result in results) else UNKNOWN
 
 
+# Запятая вплотную между цифрами: в {−8,5} — разделитель или десятичная.
+_SET_DECIMAL_COMMA_RE = re.compile(r'(?<=\d),(?=\d)')
+
+
 def check_slot(slot, value):
     """Значение ученика для одного слота → '' / ok / wrong / unknown."""
     result = _check_slot(slot, value)
     if result != WRONG or slot.kind in (DIGITS, DECIMAL, CHOICE, ORDER):
         return result
+    # {-8,5}: без «;» запятая в фигурных скобках разделяет элементы ({0,1}
+    # — два числа), но так же пишут и десятичную дробь −8,5 (Зив 26181).
+    # Если неверно первое чтение, а верно второе — засчитываем: неверный
+    # ответ, при другом чтении совпавший цифрами с верным, — почти невероятен.
+    if (slot.kind in (SET, RANGE) and re.search(r'\{|\\lbrace', value or '')
+            and _SET_DECIMAL_COMMA_RE.search(value)):
+        decimal = _SET_DECIMAL_COMMA_RE.sub('{,}', value)
+        if _check_slot(slot, decimal) == OK:
+            return OK
     # «arccos 1/6» без скобок: если верно чтение arccos(1/6), числовая дробь
     # засчитывается, а буквенная (sin x/2 — sin(x)/2 или sin(x/2)) уходит учителю.
     reading = function_fraction_reading(value or '')
@@ -953,11 +1013,12 @@ def _check_slot(slot, value):
                 return UNKNOWN
             # Целые и школьные дроби не требуют процесса. Для выражений
             # запрещённые промежуточные операции нельзя скрыть сокращением.
-            student_literal, reference_literal = _number_literals(value, slot.reference)
+            reference = _number_reference(slot)
+            student_literal, reference_literal = _number_literals(value, reference)
             if student_literal is not None and reference_literal is not None:
                 return OK if student_literal == reference_literal else WRONG
-            return formats.check_number_exact(value, slot.reference)
-        return formats.check_number_with_tolerance(value, slot.reference,
+            return formats.check_number_exact(value, reference)
+        return formats.check_number_with_tolerance(value, _number_reference(slot),
                                                   slot.tolerance_reference)
     if kind == PAIR:
         return formats.check_collection_exact(value, slot.reference, kind='pair',
@@ -970,6 +1031,11 @@ def _check_slot(slot, value):
         student = series.parse(value)
         equal = series.equal(student, slot.data)
         return UNKNOWN if equal is None else (OK if equal else WRONG)
+    if kind == SIMPLIFY and slot.rational_denominator \
+            and expressions.root_in_denominator(value):
+        # «Освободитесь от иррациональности»: равная условию запись с корнем
+        # в знаменателе не ответ (Зив 27107, 26401). Без вычислителя.
+        return WRONG
     if kind in (EXPRESSION, EXPRESSIONS, SIMPLIFY, FACTOR):
         return formulas.check(value, slot.data, multiple=kind == EXPRESSIONS)
     if kind == EQUATION:
@@ -1325,6 +1391,7 @@ _PLAIN_LIST_RE = re.compile(
     + r'(?:\s*(?:,|и)\s*' + _OBJECT_NAME + r')+)', re.I)
 _SIMPLIFY_CONTEXT_RE = re.compile(
     r'вынесите|внесите|упростите|сократите|освободитесь|избавьтесь|представьте', re.I)
+_RATIONAL_CONTEXT_RE = re.compile(r'иррациональност\w*\s+в\s+знаменател', re.I)
 _INTERVAL_CONTEXT_RE = re.compile(
     r'неравенств|при каких значениях|множество значений|область\s+(?:определения|значений)'
     r'|промежут', re.I)
@@ -1542,7 +1609,9 @@ def _draft_mask(answer, condition="", exam_codes=None, *, source_number="", subi
             and '=' not in stripped and sets.numeric_value(stripped) is not None):
         # «Вынесите множитель из-под знака корня»: число совпадает и у
         # \sqrt{8}, требование к виду записи держит только simplify.
-        return f'{{{{{SIMPLIFY}: {stripped}}}}}'
+        # «Освободитесь от иррациональности»: корень в знаменателе — условие.
+        option = ' | rational' if _RATIONAL_CONTEXT_RE.search(condition) else ''
+        return f'{{{{{SIMPLIFY}: {stripped}{option}}}}}'
     single_numeric = _single_numeric_math(answer)
     if single_numeric:
         return single_numeric

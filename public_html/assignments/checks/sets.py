@@ -24,6 +24,7 @@ _CHAIN_RE = re.compile(
     r'^(.+?)\s*' + _OP + r'\s*' + _VAR + r'\s*' + _OP + r'\s*(.+)$')
 _LEFT_RE = re.compile(r'^' + _VAR + r'\s*(<=|>=|<|>|!=)\s*(.+)$')
 _RIGHT_RE = re.compile(r'^(.+?)\s*(<=|>=|<|>|!=)\s*' + _VAR + r'$')
+_NOT_PM_RE = re.compile(r'^' + _VAR + r'\s*!=\s*(?:\\pm(?![A-Za-z])|±)\s*(.+)$')
 
 INF = float('inf')
 
@@ -106,6 +107,10 @@ def _numeric_value_uncached(text):
     text = re.sub(r'\\operatorname\{arctg\}|\\arctg\b', r'\\arctan', text)
     if not text:
         return None
+    if re.search(r'°|\\circ|\\degree', text):
+        # \cot 40° в эталоне — градусы, как и в ответе ученика (formulas._parse).
+        from .formulas import _numeric_degree_arguments
+        text = _numeric_degree_arguments(text)
     value = parse_number(text)
     if value is not None:
         return value
@@ -809,6 +814,15 @@ def _affine_inequality(piece):
 def _inequality(piece, value_parser=None):
     """Одно неравенство → список промежутков или None."""
     piece = piece.strip()
+    m = _NOT_PM_RE.match(piece)
+    if m:
+        # x ≠ ±2 — выколоты обе точки: x ≠ 2 и x ≠ −2.
+        value = _bound_value(m.group(1), value_parser)
+        if value is None or value in (INF, -INF):
+            return None
+        points = sorted({value, -value})
+        bounds = [-INF] + points + [INF]
+        return [(lo, hi, '(', ')') for lo, hi in zip(bounds, bounds[1:])]
     affine = _affine_inequality(piece)
     if affine is not None:
         return affine
