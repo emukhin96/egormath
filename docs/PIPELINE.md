@@ -14,7 +14,7 @@ GitHub (`git@github.com:emukhin96/egormath.git`) через ветки и pull r
 Первый запуск:
 
 ```bash
-python3.12 -m venv venv   # подойдёт и 3.10–3.13
+python3.12 -m venv venv   # подойдёт и 3.11–3.13 (Pillow 13 требует 3.11+)
 ./venv/bin/pip install -r requirements.txt
 cd public_html
 ../venv/bin/python manage.py migrate
@@ -563,11 +563,17 @@ tools/pr.sh comment <id> "Текст"        # ответ на общий ком
 
 `.github/workflows/ci.yml` на каждый push и pull request:
 
-1. Python 3.12 (как в CI и Docker-образе; код совместим с 3.10–3.13), `pip install -r requirements.txt`
+1. Python 3.12 (как в CI и Docker-образе; код совместим с 3.11–3.13), `pip install -r requirements.txt` — версии закреплены, обновляет их Dependabot
 2. `node --test tools/test_canvas.js`
 3. `make build-css` (скачивает Tailwind CLI, собирает `app.css`) — заодно
   проверка, что `input.css` компилируется
 4. `manage.py test`
+
+`.github/workflows/deps-audit.yml` — pip-audit по `requirements.txt` (база OSV, включая
+транзитивные пакеты): на PR и push в `main` при изменении зависимостей и раз в неделю по
+расписанию. Падает только на новых уязвимостях; разобранные перечислены с причиной в
+`.github/pip-audit-known.txt`. Обновления версий приносит Dependabot (`.github/dependabot.yml`)
+одним PR в неделю.
 
 CI не деплоит: на Timeweb входящий SSH из GitHub Actions режется.
 После merge в `main` запустите на сервере `deploy/deploy.sh`.
