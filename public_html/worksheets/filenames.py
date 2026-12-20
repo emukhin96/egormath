@@ -4,7 +4,7 @@
 (``Worksheet.pdf_prefix``, «Свойства листка» и сохранённые настройки):
 lyceum8-razl_mnozh.pdf.
 
-alg7-razl_mnozh.pdf, geom9-podob_treug_ans.pdf.
+alg7-razl_mnozh.pdf, geom9-podob_treug_ans.pdf, geom9-podob_treug_sol.pdf.
 Предмет — по корневой теме рубрикатора (ALG → alg, GEO → geom, STA →
 stat или teorver); если тем несколько или их нет — math. В 5–6 классах
 предмет один — математика, поэтому там всегда math.
@@ -36,7 +36,7 @@ SLUG_WORDS = 3
 ABBR_MIN, ABBR_MAX = 4, 6
 _VOWELS = set('аеёиоуыэюяьъ')
 
-VARIANT_SUFFIX = {'answers': '_ans', 'teacher': '-resheniya'}
+VARIANT_SUFFIX = {'answers': '_ans', 'teacher': '_sol'}
 
 
 def translit(text):
