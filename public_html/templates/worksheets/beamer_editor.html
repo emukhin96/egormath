@@ -92,7 +92,7 @@
     <div class="form-buttons pdf-editor-toolbar">
       <button type="button" class="btn" id="compile-btn" data-pdf-compile>Собрать PDF</button>
       <a class="btn btn-secondary" id="download-btn" download="{{ pdf_filename }}"
-         hidden>Скачать PDF</a>
+         aria-disabled="true">Скачать PDF</a>
       <button type="button" class="btn btn-secondary" id="reset-btn"
               title="Вернуть код, сгенерированный из текущего листка">Сбросить код</button>
       <span class="muted" id="compile-status"></span>
@@ -107,5 +107,5 @@
 </div>
 
 <script defer src="{% static 'js/pdf_preview.js' %}"></script>
-<script defer src="{% static 'js/beamer_editor.js' %}?v=2"></script>
+<script defer src="{% static 'js/beamer_editor.js' %}?v=3"></script>
 {% endblock %}

@@ -925,7 +925,7 @@ class WorksheetViewTests(TestCase):
         self.assertEqual(self.worksheet.pdf_filename('student'),
                          'alg8-kvad_urav.pdf')
         self.assertEqual(self.worksheet.pdf_filename('answers'),
-                         'alg8-kvad_urav-otvety.pdf')
+                         'alg8-kvad_urav_ans.pdf')
         self.assertEqual(self.worksheet.pdf_filename('teacher'),
                          'alg8-kvad_urav-resheniya.pdf')
         # Ручное имя приоритетнее автогенерации
