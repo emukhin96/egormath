@@ -137,7 +137,8 @@
       if (currentUrl) URL.revokeObjectURL(currentUrl);
       currentUrl = null;
       builtTex = null;
-      download.hidden = true;
+      // «Скачать PDF» гаснет, а не прячется: «Сбросить код» не сдвигается
+      download.setAttribute('aria-disabled', 'true');
       download.removeAttribute('href');
     }
 
@@ -173,7 +174,7 @@
           builtTex = inFlightTex;
           preview.ready(currentUrl + '#navpanes=0&view=Fit');
           download.href = currentUrl;
-          download.hidden = false;
+          download.removeAttribute('aria-disabled');
           refreshStale();
           if (window.EgorAutosave) window.EgorAutosave.showSaved(true, 'PDF собран ✓');
         });

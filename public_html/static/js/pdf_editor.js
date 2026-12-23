@@ -96,13 +96,23 @@
     }
 
     // PDF и ссылка скачивания всегда соответствуют последней сборке:
-    // при старте новой (или ошибке) старый результат убирается.
+    // при старте новой (или ошибке) старый результат убирается. Кнопка
+    // «Скачать PDF» не прячется, а гаснет: ряд кнопок не сдвигается, и на
+    // место «Скачать» не выезжает «Сбросить код».
+    function setDownloadReady(ready) {
+      if (ready) {
+        download.removeAttribute('aria-disabled');
+      } else {
+        download.setAttribute('aria-disabled', 'true');
+        download.removeAttribute('href');
+      }
+    }
+
     function clearResult() {
       if (currentUrl) URL.revokeObjectURL(currentUrl);
       currentUrl = null;
       builtKey = null;
-      download.hidden = true;
-      download.removeAttribute('href');
+      setDownloadReady(false);
     }
 
     // После любой правки параметров или кода PDF на экране — «устаревший»
@@ -147,7 +157,7 @@
           // просмотрщике (как в Adobe Acrobat по умолчанию)
           preview.ready(currentUrl + '#navpanes=0&view=FitH');
           download.href = currentUrl;
-          download.hidden = false;
+          setDownloadReady(true);
           refreshStale();
           if (window.EgorAutosave) window.EgorAutosave.showSaved(true, 'PDF собран ✓');
         });

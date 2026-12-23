@@ -24,7 +24,7 @@ class PdfPrefixTests(TestCase):
         self.assertEqual(sheet.pdf_filename(), 'math7-razl_mnozh.pdf')
         sheet.pdf_prefix = 'lyceum7'
         self.assertEqual(sheet.pdf_filename(), 'lyceum7-razl_mnozh.pdf')
-        self.assertEqual(sheet.pdf_filename('answers'), 'lyceum7-razl_mnozh-otvety.pdf')
+        self.assertEqual(sheet.pdf_filename('answers'), 'lyceum7-razl_mnozh_ans.pdf')
         self.assertEqual(sheet.beamer_filename(), 'lyceum7-razl_mnozh-prezentaciya.pdf')
         # Имя целиком по-прежнему главнее префикса
         sheet.pdf_basename = 'svoe'

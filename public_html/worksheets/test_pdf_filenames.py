@@ -56,7 +56,7 @@ class PdfFilenameTests(TestCase):
         self.add_task(worksheet, 'GEO', grade=8)
         self.add_task(worksheet, 'ALG', grade=9)
         self.assertEqual(worksheet.pdf_filename('answers'),
-                         'geom8-podob_treug-otvety.pdf')
+                         'geom8-podob_treug_ans.pdf')
 
     def test_grade_from_single_band(self):
         worksheet = self.sheet(topics=['GEO'])
