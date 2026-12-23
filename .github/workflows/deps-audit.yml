@@ -1,0 +1,87 @@
+name: Dependency audit
+
+# pip-audit по requirements.txt: известные уязвимости в закреплённых версиях, включая
+# транзитивные (их Dependabot не видит). Падает только на НОВОМ: уже разобранные уязвимости
+# перечислены в .github/pip-audit-known.txt с причиной и пропускаются. Устроено как в chgkmsu.
+#
+# Когда запускается:
+# - PR и push в main — только если менялись зависимости или сама проверка;
+# - раз в неделю по расписанию — новые уязвимости публикуют и без изменений в репозитории;
+# - вручную (Actions → Dependency audit → Run workflow).
+# Из-за фильтра по путям проверку нельзя делать обязательной для ветки main: на PR без
+# изменений в зависимостях она не запускается, и обязательная проверка ждала бы вечно.
+
+on:
+  pull_request:
+    paths:
+      - requirements.txt
+      - .github/pip-audit-known.txt
+      - .github/workflows/deps-audit.yml
+  push:
+    branches: [main]
+    paths:
+      - requirements.txt
+      - .github/pip-audit-known.txt
+      - .github/workflows/deps-audit.yml
+  schedule:
+    - cron: '0 4 * * 1'  # понедельник, 07:00 по Москве
+  workflow_dispatch:
+
+concurrency:
+  group: deps-audit-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  audit:
+    name: pip-audit
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"  # как в Dockerfile и CI: зависимости разрешаются под ту же версию
+
+      - name: Install pip-audit
+        run: python -m pip install pip-audit==2.10.1
+
+      # База OSV, а не PyPI по умолчанию: в ней есть GHSA, по которым GitHub шлёт алерты
+      # Dependabot. pip-audit сам ставит requirements.txt во временное окружение, чтобы увидеть
+      # транзитивные зависимости.
+      - name: Audit requirements.txt
+        run: |
+          known=()
+          while read -r id; do
+            known+=(--ignore-vuln "$id")
+          done < <(grep -oE '^GHSA-[0-9a-z-]+' .github/pip-audit-known.txt)
+
+          set +e
+          pip-audit -r requirements.txt -s osv --progress-spinner off \
+            --aliases on --desc off -f markdown -o audit.md "${known[@]}" 2> audit.err
+          status=$?
+          set -e
+          cat audit.err >&2
+
+          {
+            echo '## pip-audit: requirements.txt'
+            echo
+            if [ "$status" -eq 0 ]; then
+              echo "Новых уязвимостей нет. Известных и разобранных: $(( ${#known[@]} / 2 )) — список в \`.github/pip-audit-known.txt\`."
+            else
+              echo '**Есть уязвимости, которых нет в `.github/pip-audit-known.txt`.** Обновить пакет до исправленной версии; если сейчас это невозможно — добавить ID в список с причиной.'
+              echo
+              [ -s audit.md ] && cat audit.md
+              echo
+              echo '```'
+              tail -n 20 audit.err
+              echo '```'
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+          exit "$status"
