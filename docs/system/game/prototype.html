@@ -203,7 +203,7 @@ function phone(){const p=me(),Q=q();
   if(G.zoom&&Q&&Q.img&&(G.phase==='edit'||(G.phase==='q'&&p&&!p.ans)))return['lv wh',head()+`<button class="lk" style="align-self:flex-start" data-do="unzoom">Закрыть</button><button class="zs" data-do="z2" aria-label="Приблизить">${im(Q.img)}</button>`];
   if(G.phase==='edit')return['lv'+(Q.img?' im wh':''),head()+`<p class="q">${tx(Q.t)}</p>${shot(Q)}`+(Q.o?opts(Q,'div'):'<div class="mida"><span class="in">Число</span></div><span class="btn c">Ответить</span>')];
   const pl=p&&`<p class="mid">${place(p)}-е место</p>`;
-  if(G.removed)return['',msg('Ведущий удалил вас из игры')];
+  if(G.removed)return['',msg('Вас удалили из игры')];
   if(G.phase==='new')return['',msg('Ждём ведущего','Создайте игру на пульте')];
   if(G.phase==='cancel')return['',msg('Игра отменена')];
   if(!p){if(G.phase==='final')return['',msg('Игра закончилась')]; if(!G.open)return['',msg('Вход закрыт','Попросите ведущего открыть вход')];
@@ -219,7 +219,7 @@ function phone(){const p=me(),Q=q();
     if(Q.k==='est')return['lv',head()+t+off+`<div class="mida"><div class="drag ${Q.v==='line'?'sl':''}" style="${Q.v==='glass'?'width:150px':''}" tabindex="0" role="slider" aria-label="Отметка" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${G.draft==null?0:Math.round((G.draft-Q.from)/(Q.to-Q.from)*100)}">${Q.v==='glass'?flask(Q,G.draft,{knob:1}):ruler(Q,G.draft,{knob:1})}</div></div><button class="btn" data-do="est" ${G.draft==null?'disabled':''}>Ответить</button>`];
     return['lv',head()+t+shot(Q)+off+`<div class="mida"><input id="nu" class="in ${G.err?'e':''}" inputmode="decimal" placeholder="Число" aria-label="Ответ" autocomplete="off" value="${esc(G.draft||'')}">${G.err?`<p class="err" role="alert">${G.err}</p>`:''}${Q.k==='near'?'<p>Чем ближе, тем больше очков. Скорость не важна.</p>':''}</div><button class="btn" data-do="num">Ответить</button>`]}
   if(G.phase==='review'||G.phase==='table'){
-    if(G.hostOff)return['ap',msg('Ждём ведущего','У него пропала связь')+pl];
+    if(G.hostOff)return['ap',msg('Ждём ведущего','Связь с ведущим пропала')+pl];
     if(G.phase==='table'){const a=G.pl.filter(x=>x.score>p.score).sort((x,y)=>x.score-y.score)[0];return['',`<div class="mida"><p class="big">${place(p)}-е место</p><p class="num">${fmt(p.score)}</p>${a?`<p>Впереди ${esc(a.name)}, ${fmt(a.score)} ${pts(a.score)}</p>`:''}</div>`]}
     const r=p.res; if(!r)return['',msg('Ждём следующий вопрос')];
     if(!p.ans)return['',msg('Время вышло',G.late?'Ответ опоздал':'')+pl];
@@ -229,13 +229,13 @@ function phone(){const p=me(),Q=q();
     if(r.ok)return['ap',`<div class="mida"><p class="big">Верно</p><p class="num">+${r.gain}</p>${r.gain>r.base?`<p>${r.base} и ещё 100 за ${r.streak} верных подряд</p>`:''}<p>${r.only?'Верный ответ только у вас':r.fast+'-е место по скорости'}</p></div>`+pl];
     return['',`<div class="mida"><p class="big">Неверно</p><p>Верный ответ</p><p class="num">${right(Q)}</p><p>${tx(Q.e)}</p></div>`+pl]}
   const n=p.right+p.bad.length;
-  return['',`<p class="big">${place(p)}-е место</p><p class="num">${fmt(p.score)}</p>${G.early?`<p>Ведущий завершил игру. Вопрос ${G.early} не засчитан.</p>`:''}${n?`<p>Верно ${p.right} из ${n}</p>`:''}${p.bad.length?`<p class="mid" style="margin-top:14px">Ошибки</p>${p.bad.map(b=>`<p><b>${tx(QS[b.i].t)}</b><br>Ответ: ${val(QS[b.i],QS[b.i].a)}. ${b.v==null?'Вы не ответили':'Вы: '+val(QS[b.i],b.v)}</p>`).join('')}`:''}`]}
+  return['',`<p class="big">${place(p)}-е место</p><p class="num">${fmt(p.score)}</p>${G.early?`<p>Игра завершена досрочно. Вопрос ${G.early} не засчитан.</p>`:''}${n?`<p>Верно ${p.right} из ${n}</p>`:''}${p.bad.length?`<p class="mid" style="margin-top:14px">Ошибки</p>${p.bad.map(b=>`<p><b>${tx(QS[b.i].t)}</b><br>Ответ: ${val(QS[b.i],QS[b.i].a)}. ${b.v==null?'Вы не ответили':'Вы: '+val(QS[b.i],b.v)}</p>`).join('')}`:''}`]}
 const pts=n=>{const a=n%100,b=n%10;return a>10&&a<15?'очков':b===1?'очко':b>1&&b<5?'очка':'очков'};
 /* Ответ участника на пульте: сам ответ и сразу верно или неверно. У «Ближе всех», прикидки и опроса верного ответа нет, есть только значение */
 const given=(p,Q)=>{if(!p.ans)return'';const v=p.ans.v,x=Q.o?`<span class="chip a${Q.k==='tf'?(v?0:2):v}">${Q.k==='tf'?Q.o[v]:L[v]}</span>`:fmt(Q.k==='est'?Math.round(v*100)/100:v);
   return x+(exact(Q)?v===Q.a?'<span class="ok" role="img" aria-label="верно">✓</span>':'<span class="no" role="img" aria-label="неверно">✕</span>':'')};
 const list=(f,o='')=>`<ul class="pl ${o}">${G.pl.map((p,i)=>`<li><span>${esc(p.name)}</span><span>${p.me&&G.phOff?'нет связи ':''}${f(p,i)}</span></li>`).join('')}</ul>`;
-function panel(){const Q=q(),del=(p,i)=>`<button class="lk" data-del="${i}" aria-label="Удалить ${esc(p.name)}">Удалить</button>`;
+function panel(){const Q=q(),del=(p,i)=>`<button class="lk" data-del="${i}" aria-label="Удалить: ${esc(p.name)}">Удалить</button>`;
   if(G.hostOff)return msg('Нет связи','Проверьте интернет. Игра сохранена.');
   if(G.phase==='new')return`<p class="mid">Новая игра</p><p><b>Очки</b></p><div class="seg"><button class="btn" data-m="speed" aria-pressed="${G.mode==='speed'}">За скорость</button><button class="btn" data-m="exact" aria-pressed="${G.mode==='exact'}">За точность</button></div><div class="btns"><button class="btn" data-do="create">Создать</button><button class="btn o" data-do="edit">${QS[0].own?'Изменить свой вопрос':'Добавить свой вопрос'}</button></div>`;
   if(G.phase==='edit')return G.edHtml;
