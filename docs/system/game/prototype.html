@@ -48,7 +48,7 @@ label{display:block}.in{display:block;width:100%;border:2px solid var(--ink);bor
 .gs{display:flex;justify-content:space-around;align-items:flex-end;flex:1;text-align:center;font-size:2.4cqw}.gs div{flex:1}.gs svg{height:26cqw;width:auto;display:block;margin:0 auto 1cqw}.gs b,.gs span{display:block;line-height:1.3}
 .drag{touch-action:none;cursor:grab;display:block;margin:auto}.sl{padding:24px 16px 8px}
 .seg{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:6px 0 0}.seg .btn[aria-pressed=false]{background:#fff;color:var(--ink)}
-.katex{font-size:1.12em}.fx{white-space:nowrap}.fx .katex{white-space:normal}.an .o{flex:1;width:100%;overflow-wrap:anywhere}.ph .o>.fx:only-child .katex{font-size:1.5em}.ph>div .an.l{grid-template-columns:1fr}.ph>div .an.l>*{height:56px;flex-direction:row;align-items:center;justify-content:flex-start;gap:12px;padding:6px 12px}.ph>div .an.l b{font-size:24px}.scr .mid+p{margin-top:1.2cqw}
+.chip{color:#fff;border-radius:5px;padding:2px 8px;font-weight:600}.ok,.no{font-weight:600;font-size:18px;margin-left:8px}.ok{color:var(--green)}.no{color:var(--red)}.katex{font-size:1.12em}.fx{white-space:nowrap}.fx .katex{white-space:normal}.an .o{flex:1;width:100%;overflow-wrap:anywhere}.ph .o>.fx:only-child .katex{font-size:1.5em}.ph>div .an.l{grid-template-columns:1fr}.ph>div .an.l>*{height:56px;flex-direction:row;align-items:center;justify-content:flex-start;gap:12px;padding:6px 12px}.ph>div .an.l b{font-size:24px}.scr .mid+p{margin-top:1.2cqw}
 .wh{background:#fff}.lv.wh{background:linear-gradient(to right,var(--ap) var(--t,100%),var(--pale) var(--t,100%)) top/100% 14px no-repeat,#fff}.ph>.lv.wh{padding-top:30px}
 .pb{flex:1;min-height:0;display:grid;gap:2cqw;grid-template-columns:minmax(0,1fr)}.pb.h{grid-template-columns:repeat(2,minmax(0,1fr))}.pb.w{grid-template-rows:minmax(0,1fr) auto}
 .scr .pb{margin-top:1.4cqw}.scr .pb .an{margin:0;grid-template-columns:1fr;align-content:center}.scr .pb.w .an{grid-template-columns:repeat(4,1fr)}.scr .pb.w .an.two{grid-template-columns:1fr 1fr}.pb .bars{align-self:center}
@@ -128,14 +128,14 @@ let G,timers=[];
 const later=(f,ms)=>timers.push(setTimeout(f,ms)), stop=()=>{timers.forEach(clearTimeout);timers=[]};
 const me=()=>G.pl.find(p=>p.me), q=()=>G.phase==='edit'?edQ():QS[G.i], left=()=>Math.max(0,q().s-(performance.now()-G.t0)/1000);
 const place=p=>1+G.pl.filter(x=>x.score>p.score).length, sorted=()=>[...G.pl].sort((a,b)=>b.score-a.score);
-function fresh(){stop();G={phase:'new',mode:'speed',pl:[],i:-1,t0:0,open:true,hostOff:false,phOff:false,name:'',err:'',removed:false,pending:null,late:false,draft:null,show:false,log:[],early:false,touch:0};draw()}
+function fresh(){stop();G={phase:'new',mode:'speed',pl:[],i:-1,t0:0,open:true,hostOff:false,phOff:false,name:'',err:'',removed:false,pending:null,late:false,draft:null,log:[],early:false,touch:0};draw()}
 function add(name,isMe){G.pl.push({name,me:isMe,score:0,prev:0,streak:0,ans:null,res:null,right:0,bad:[]})}
 function create(){G.phase='lobby';BOTS.forEach((n,k)=>later(()=>{if(G.phase==='lobby'&&G.open&&!G.pl.some(p=>p.name===n)){add(n);draw()}},1500+k*900));draw()}
 function join(){const n=G.name.trim();
   if(!n)G.err='Введите имя'; else if(G.pl.some(p=>p.name.toLowerCase()===n.toLowerCase()))G.err=`Имя занято. Подойдёт, например, «${n} К.»`;
   else{G.err='';add(n.slice(0,20),true)} draw()}
 const online=()=>G.pl.filter(p=>!(p.me&&G.phOff));
-function ask(){stop();G.i++;G.phase='q';G.t0=performance.now();G.late=false;G.pending=null;G.draft=null;G.err='';G.show=false;G.zoom=false;
+function ask(){stop();G.i++;G.phase='q';G.t0=performance.now();G.late=false;G.pending=null;G.draft=null;G.err='';G.zoom=false;
   G.pl.forEach(p=>{p.ans=null;p.res=null;p.prev=p.score}); const Q=q();
   G.pl.filter(p=>!p.me).forEach(p=>{const t=2+Math.random()*Math.min(9,Q.s*.6-2);later(()=>answer(p,botValue(Q)),t*1000)});
   later(close,Q.s*1000);draw()}
@@ -148,6 +148,7 @@ function answer(p,v){if(G.phase!=='q'||p.ans||!G.pl.includes(p))return; p.ans={v
 function close(){if(G.phase!=='q')return;stop();const Q=q(),r=score(Q,G.pl,G.mode);
   G.pl.forEach((p,i)=>{p.res=r[i];p.score+=r[i].gain;p.streak=r[i].streak;if(exact(Q)){if(r[i].ok)p.right++;else p.bad.push({i:G.i,v:p.ans&&p.ans.v})}});
   if(exact(Q))G.log.push({i:G.i,ok:G.pl.filter(p=>p.res.ok).length/Math.max(1,G.pl.length)});
+  if(exact(Q)){const ok=G.pl.filter(p=>p.res.ok);ok.forEach(p=>{p.res.only=ok.length===1;p.res.fast=1+ok.filter(x=>x.ans.t<p.ans.t).length})}
   G.phase='review';draw()}
 function next(){if(G.phase==='review'){if(G.i===QS.length-1)G.phase='final';else if(q().k==='poll')return ask();else G.phase='table';draw()}else if(G.phase==='table')ask()}
 function finish(){stop();if(G.phase==='q'){G.early=G.i+1;G.pl.forEach(p=>{p.ans=null})}G.phase='final';draw()}
@@ -219,16 +220,20 @@ function phone(){const p=me(),Q=q();
     return['lv',head()+t+shot(Q)+off+`<div class="mida"><input id="nu" class="in ${G.err?'e':''}" inputmode="decimal" placeholder="Число" aria-label="Ответ" autocomplete="off" value="${esc(G.draft||'')}">${G.err?`<p class="err" role="alert">${G.err}</p>`:''}${Q.k==='near'?'<p>Чем ближе, тем больше очков. Скорость не важна.</p>':''}</div><button class="btn" data-do="num">Ответить</button>`]}
   if(G.phase==='review'||G.phase==='table'){
     if(G.hostOff)return['ap',msg('Ждём ведущего','У него пропала связь')+pl];
-    if(G.phase==='table'){const a=G.pl.filter(x=>x.score>p.score).sort((x,y)=>x.score-y.score)[0];return['',`<div class="mida"><p class="big">${place(p)}-е место</p><p class="num">${fmt(p.score)}</p>${a?`<p>До участника ${esc(a.name)} ${fmt(a.score-p.score)}</p>`:''}</div>`]}
+    if(G.phase==='table'){const a=G.pl.filter(x=>x.score>p.score).sort((x,y)=>x.score-y.score)[0];return['',`<div class="mida"><p class="big">${place(p)}-е место</p><p class="num">${fmt(p.score)}</p>${a?`<p>Впереди ${esc(a.name)}, ${fmt(a.score)} ${pts(a.score)}</p>`:''}</div>`]}
     const r=p.res; if(!r)return['',msg('Ждём следующий вопрос')];
     if(!p.ans)return['',msg('Время вышло',G.late?'Ответ опоздал':'')+pl];
     if(Q.k==='poll')return['ap',msg('Ответ принят')+pl];
     if(Q.k==='est')return['ap',`<p class="num">+${r.gain}</p><div class="mida c">${Q.v==='glass'?flask(Q,p.ans.v,{ex:1}):ruler(Q,p.ans.v,{ex:1})}</div>`+pl];
     if(Q.k==='near')return['ap',`<div class="mida"><p class="num">+${r.gain}</p><p>Верный ответ</p><p class="big">${right(Q)}</p></div>`+pl];
-    if(r.ok)return['ap',`<div class="mida"><p class="big">Верно</p><p class="num">+${r.gain}</p>${r.gain>r.base?`<p>${r.base} и ещё 100 за ${r.streak} верных подряд</p>`:''}</div>`+pl];
+    if(r.ok)return['ap',`<div class="mida"><p class="big">Верно</p><p class="num">+${r.gain}</p>${r.gain>r.base?`<p>${r.base} и ещё 100 за ${r.streak} верных подряд</p>`:''}<p>${r.only?'Верный ответ только у вас':r.fast+'-е место по скорости'}</p></div>`+pl];
     return['',`<div class="mida"><p class="big">Неверно</p><p>Верный ответ</p><p class="num">${right(Q)}</p><p>${tx(Q.e)}</p></div>`+pl]}
   const n=p.right+p.bad.length;
   return['',`<p class="big">${place(p)}-е место</p><p class="num">${fmt(p.score)}</p>${G.early?`<p>Ведущий завершил игру. Вопрос ${G.early} не засчитан.</p>`:''}${n?`<p>Верно ${p.right} из ${n}</p>`:''}${p.bad.length?`<p class="mid" style="margin-top:14px">Ошибки</p>${p.bad.map(b=>`<p><b>${tx(QS[b.i].t)}</b><br>Ответ: ${val(QS[b.i],QS[b.i].a)}. ${b.v==null?'Вы не ответили':'Вы: '+val(QS[b.i],b.v)}</p>`).join('')}`:''}`]}
+const pts=n=>{const a=n%100,b=n%10;return a>10&&a<15?'очков':b===1?'очко':b>1&&b<5?'очка':'очков'};
+/* Ответ участника на пульте: сам ответ и сразу верно или неверно. У «Ближе всех», прикидки и опроса верного ответа нет, есть только значение */
+const given=(p,Q)=>{if(!p.ans)return'';const v=p.ans.v,x=Q.o?`<span class="chip a${Q.k==='tf'?(v?0:2):v}">${Q.k==='tf'?Q.o[v]:L[v]}</span>`:fmt(Q.k==='est'?Math.round(v*100)/100:v);
+  return x+(exact(Q)?v===Q.a?'<span class="ok" role="img" aria-label="верно">✓</span>':'<span class="no" role="img" aria-label="неверно">✕</span>':'')};
 const list=(f,o='')=>`<ul class="pl ${o}">${G.pl.map((p,i)=>`<li><span>${esc(p.name)}</span><span>${p.me&&G.phOff?'нет связи ':''}${f(p,i)}</span></li>`).join('')}</ul>`;
 function panel(){const Q=q(),del=(p,i)=>`<button class="lk" data-del="${i}" aria-label="Удалить ${esc(p.name)}">Удалить</button>`;
   if(G.hostOff)return msg('Нет связи','Проверьте интернет. Игра сохранена.');
@@ -236,8 +241,8 @@ function panel(){const Q=q(),del=(p,i)=>`<button class="lk" data-del="${i}" aria
   if(G.phase==='edit')return G.edHtml;
   if(G.phase==='lobby'){const few=online().length<2;return`<p class="mid">${G.pl.length} из 30</p>${list(del)}<div class="btns"><button class="btn" data-do="ask" ${few?'disabled':''}>Начать</button><button class="btn o" data-do="door">${G.open?'Закрыть вход':'Открыть вход'}</button><button class="btn x" data-do="cancel">Отменить игру</button></div>${few?`<p>Нужны два участника</p>`:''}`}
   const end='<button class="btn x" data-do="finish">Завершить игру</button>',go='<button class="btn" data-do="next">Дальше</button>';
-  if(G.phase==='q')return`<div class="row"><span>${G.i+1} из ${QS.length}</span><span class="mid" data-t></span></div>${Q.k==='poll'?'':G.show?`<p><b>${right(Q)}</b></p>`:'<button class="lk" data-do="show">Показать ответ</button>'}${list(p=>p.ans?'✓':'')}<div class="btns"><button class="btn" data-do="close">Закрыть приём</button>${end}</div>`;
-  if(G.phase==='review')return`<p class="mid">${exact(Q)?`Верно ${G.pl.filter(p=>p.res&&p.res.ok).length} из ${G.pl.length}`:Q.k==='poll'?'Опрос':'Верный ответ '+right(Q)}</p>${list(p=>!p.res||!p.ans?'–':exact(Q)?(p.res.ok?'✓':'✕'):Q.k==='poll'?L[p.ans.v]:'+'+p.res.gain)}<div class="btns">${go}${end}</div>`;
+  if(G.phase==='q')return`<div class="row"><span>${G.i+1} из ${QS.length}</span><span class="mid" data-t></span></div>${Q.k==='poll'?'':`<p>Верный ответ <b>${Q.k==='one'?L[Q.a]+': ':''}${Q.k==='tf'?`«${right(Q)}»`:right(Q)}</b></p>`}${list(p=>given(p,Q))}<div class="btns"><button class="btn" data-do="close">Закрыть приём</button>${end}</div>`;
+  if(G.phase==='review')return`<p class="mid">${exact(Q)?`Верно ${G.pl.filter(p=>p.res&&p.res.ok).length} из ${G.pl.length}`:Q.k==='poll'?'Опрос':'Верный ответ '+right(Q)}</p>${list(p=>!p.res||!p.ans?'–':given(p,Q)+(exact(Q)||Q.k==='poll'?'':` &nbsp;<b>+${p.res.gain}</b>`))}<div class="btns">${go}${end}</div>`;
   if(G.phase==='table'){const n=QS[G.i+1];return`<p class="mid">Следующий вопрос</p><p>${tx(n.t)}</p><p class="s">${n.s} с${n.x2?', очки вдвое':''}</p><div class="btns">${go}${end}</div>`}
   if(G.phase==='cancel')return`<p class="mid">Игра отменена</p><div class="btns"><button class="btn" data-do="again">Запустить ещё раз</button></div>`;
   return`<p class="mid">Итоги</p>${G.log.length?`<p>Доля верных ответов</p><ul class="pl one">${[...G.log].sort((a,b)=>a.ok-b.ok).map(l=>`<li><span>${tx(QS[l.i].t)}</span><span>${Math.round(l.ok*100)}%</span></li>`).join('')}</ul>`:''}<div class="btns"><button class="btn" data-do="again">Запустить ещё раз</button></div>`}
@@ -283,7 +288,7 @@ function tick(){if(G&&G.phase==='edit'){document.querySelectorAll('[data-t]').fo
   for(const e of[eS,eP])e.style.setProperty('--t',t/q().s*100+'%')}
 setInterval(tick,100);
 
-const DO={edit,fx,fxok,save,fxno(){$('#fp').hidden=true},noimg(){G.ed.img=null;build()},unedit(){G.phase='new';draw()},zoom(){G.zoom=true;draw()},unzoom(){G.zoom=false;draw()},z2(){$('.zs').classList.toggle('on')},create,join,next,finish,close,ask:()=>{if(G.phase==='lobby')ask()},show(){G.show=true;draw()},door(){G.open=!G.open;draw()},cancel(){stop();G.phase='cancel';draw()},
+const DO={edit,fx,fxok,save,fxno(){$('#fp').hidden=true},noimg(){G.ed.img=null;build()},unedit(){G.phase='new';draw()},zoom(){G.zoom=true;draw()},unzoom(){G.zoom=false;draw()},z2(){$('.zs').classList.toggle('on')},create,join,next,finish,close,ask:()=>{if(G.phase==='lobby')ask()},door(){G.open=!G.open;draw()},cancel(){stop();G.phase='cancel';draw()},
   again(){const n=me()?.name||G.name,m=G.mode;fresh();G.name=n;G.mode=m;draw()},est(){if(G.draft!=null)send(G.draft)},
   num(){const v=parseNum($('#nu').value);G.draft=$('#nu').value;if(v==null){G.err='Введите число, например 12,5 или 1/2';draw()}else{G.err='';send(v)}}};
 document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.disabled)return;const d=b.dataset;
