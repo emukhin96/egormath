@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Прототип викторины</title>
+<meta name="claude:search" content="Кликабельный прототип викторины в стиле Kahoot. На одной странице работают общий экран, телефон участника и пульт ведущего. Восемь вопросов шести типов, остальных участников играет программа.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geologica:wght@700&family=Golos+Text:wght@400;600&display=swap">
+<style>
+:root{color-scheme:light;--ink:#22303a;--ap:#b9cedb;--pale:#e3edf3;--red:#9b3b4b;--blue:#2f5d8c;--green:#3a6b56;--plum:#69508a;--mute:#56636d;--line:#dde1e4;--d:700 1em/1.12 "Geologica",sans-serif}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:#fff;color:var(--ink);font:16px/1.45 "Golos Text",system-ui,sans-serif;overflow-x:clip}
+button,input{font:inherit;color:inherit}button{cursor:pointer}
+:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+header{display:flex;flex-wrap:wrap;gap:8px 20px;align-items:center;padding:14px 20px;max-width:1280px;margin:auto}
+h1{font:var(--d);font-size:24px;margin:0}header p{margin:0;color:var(--mute);flex:1 1 260px}
+.tools{display:flex;flex-wrap:wrap;gap:8px}.tools button{border:2px solid var(--ink);background:#fff;border-radius:8px;padding:9px 12px;min-height:44px;font-size:15px}
+.tools [aria-pressed=true]{background:var(--ink);color:#fff}
+main{display:grid;grid-template-columns:minmax(0,1fr) 340px;grid-template-areas:"s p" "c p";gap:16px 24px;padding:4px 20px 40px;max-width:1280px;margin:auto;align-items:start}
+main>section{display:block}#S{grid-area:s}#P{grid-area:p}#C{grid-area:c}
+h2{font-size:15px;font-weight:600;margin:0 0 6px}
+nav{display:none}
+.scr,.ph,.pc{border:3px solid var(--ink);overflow:hidden;position:relative;background:#fff}
+.scr{container-type:size;aspect-ratio:16/9;border-radius:12px;width:100%}
+.scr>div{height:100%;padding:3.4cqw 4cqw;display:flex;flex-direction:column;font-size:2.7cqw;line-height:1.3}
+.ph{border-radius:30px;height:660px}.ph>div{height:100%;padding:22px 18px 18px;display:flex;flex-direction:column;overflow-y:auto}
+.pc{border-radius:12px;padding:16px;min-height:200px}
+.ap{background:var(--ap)}.lv{background:linear-gradient(to top,var(--ap) var(--t,100%),var(--pale) var(--t,100%))}
+.row{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.big{font:var(--d);font-size:28px;margin:0}.mid{font:var(--d);font-size:20px;margin:0}.num{font:var(--d);font-size:50px;margin:0}.xl{font:var(--d);font-size:68px;margin:0;overflow-wrap:anywhere}
+.scr .big{font-size:4.9cqw}.scr .mid{font-size:3.7cqw}.scr .num{font-size:9.5cqw}
+p{margin:6px 0}.q{font-weight:600;font-size:19px}.mt{margin-top:auto}.mida{margin:auto 0}.c{text-align:center}.s{color:var(--mute);font-size:15px}
+.btn{display:block;width:100%;background:var(--ink);color:#fff;border:2px solid var(--ink);border-radius:9px;padding:12px;font-weight:600;min-height:48px}
+.btn.o{background:#fff;color:var(--ink)}.btn.x{background:#fff;color:var(--red);border-color:var(--red)}.btn:disabled{background:#dfe2e4;border-color:#dfe2e4;color:#56606a;cursor:default}
+.btns{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-top:12px}
+.lk{background:none;border:0;padding:6px 2px;text-decoration:underline;font-size:15px}
+label{display:block}.in{display:block;width:100%;border:2px solid var(--ink);border-radius:9px;padding:12px;background:#fff;margin:6px 0;font-size:18px}.in.e{border-color:var(--red)}
+.err{color:#7c2436;font-weight:600;font-size:15px}.note{background:var(--ink);color:#fff;padding:10px 12px;border-radius:9px;font-size:15px}
+.an{display:grid;grid-template-columns:1fr 1fr;gap:10px}.an>*{border:0;color:#fff;border-radius:8px;font-weight:600;text-align:left}
+.ph .an>*{height:122px;padding:14px;display:flex;flex-direction:column;justify-content:space-between;font-size:17px}.an b{font:var(--d);font-size:36px}
+.scr .an{gap:1.4cqw}.scr .an>*{padding:1.5cqw 2.2cqw;display:flex;gap:2cqw;align-items:center;font-size:3.3cqw}.scr .an b{font-size:4.8cqw}
+.ph .an.v{grid-template-columns:1fr}.ph .an.v>*{height:78px;justify-content:center;font:var(--d);font-size:24px}
+.a0{background:var(--red)}.a1{background:var(--blue)}.a2{background:var(--green)}.a3{background:var(--plum)}.dim{opacity:.35}
+.names{display:flex;flex-wrap:wrap;gap:.8cqw 2.6cqw;font-weight:600;font-size:3.1cqw}
+.bar{display:grid;grid-template-columns:auto 1fr auto;column-gap:2cqw;align-items:center;margin:.8cqw 0;font-weight:600}.bar b{font:var(--d);font-size:3.8cqw;min-width:4cqw}.bar i{display:block;height:4cqw;border-radius:4px;min-width:3px}
+.lead{display:grid;grid-template-columns:auto 1fr auto auto;gap:1cqw 3cqw;font-weight:600;font-size:3.5cqw}.lead b{font:var(--d)}.up{background:#fff;border-radius:4px;padding:0 1.2cqw;font-size:2.8cqw}
+.pod{display:grid;grid-template-columns:1fr 1.15fr 1fr;gap:1.5cqw;align-items:end;flex:1;margin:0 6cqw -3.4cqw}.pod div{color:#fff;text-align:center;padding:1.6cqw 1cqw;font-weight:600;border-radius:6px 6px 0 0}.pod b{display:block;font:var(--d);font-size:7cqw}
+.pl{list-style:none;margin:10px 0 0;padding:0;columns:2;column-gap:28px}.pl li{display:flex;justify-content:space-between;gap:8px;align-items:center;border-bottom:1px solid var(--line);min-height:38px;break-inside:avoid}
+.one{columns:1}
+.gs{display:flex;justify-content:space-around;align-items:flex-end;flex:1;text-align:center;font-size:2.4cqw}.gs div{flex:1}.gs svg{height:26cqw;width:auto;display:block;margin:0 auto 1cqw}.gs b,.gs span{display:block;line-height:1.3}
+.drag{touch-action:none;cursor:grab;display:block;margin:auto}.sl{padding:24px 16px 8px}
+.seg{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:6px 0 0}.seg .btn[aria-pressed=false]{background:#fff;color:var(--ink)}
+@media(max-width:900px){body{display:flex;flex-direction:column}main{display:block;width:100%;padding:12px 20px 16px}header{order:1;width:100%;margin:0;padding-bottom:80px}main>section{display:none}body[data-v=P] #P,body[data-v=S] #S,body[data-v=C] #C{display:block}
+.ph{height:min(660px,calc(100svh - 120px));min-height:500px;max-width:400px;margin:auto}#P h2{text-align:center}
+nav{display:grid;grid-template-columns:repeat(3,1fr);position:fixed;inset:auto 0 0;background:#fff;border-top:3px solid var(--ink);z-index:3}nav button{border:0;background:#fff;min-height:56px;font-weight:600}nav [aria-pressed=true]{background:var(--ink);color:#fff}}
+@media(max-width:480px){.pl{columns:1}}
+</style></head><body data-v="P">
+<header><h1>Прототип викторины</h1><p>Вы играете и за участника, и за ведущего. Остальных играет программа.</p>
+<div class="tools"><button id="offP" aria-pressed="false">Отключить телефон</button><button id="offH" aria-pressed="false">Отключить ведущего</button><button id="re">Начать заново</button></div></header>
+<main><section id="S"><h2>Общий экран</h2><div class="scr"><div></div></div></section>
+<section id="P"><h2>Телефон участника</h2><div class="ph"><div></div></div></section>
+<section id="C"><h2>Пульт ведущего</h2><div class="pc"></div></section></main>
+<nav><button data-v="P">Телефон</button><button data-v="S">Общий экран</button><button data-v="C">Пульт</button></nav>
+<script>
+const $=q=>document.querySelector(q), esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const L='АБВГ', fmt=n=>(Math.round(n*1000)/1000).toString().replace('.',',').replace(/\B(?=(\d{3})+(?!\d))(?<!,\d*)/g,' ');
+const QS=[
+ {k:'tf',t:'Число 1 простое',a:1,s:15,o:['Верно','Неверно'],e:'У простого числа ровно два делителя, а у числа 1 только один'},
+ {k:'one',t:'Сторону квадрата увеличили в 3 раза. Во сколько раз выросла площадь?',o:['3','6','9','27'],a:2,s:20,e:'Площадь растёт как квадрат стороны: 3 × 3 = 9'},
+ {k:'num',t:'Бита и мяч стоят 110 рублей. Бита дороже мяча на 100. Сколько стоит мяч?',a:5,s:45,e:'5 + 105 = 110'},
+ {k:'near',t:'Сколько секунд в неделе?',a:604800,s:40,e:'7 × 24 × 3600'},
+ {k:'est',v:'glass',t:'Налейте 3/8 стакана',a:3/8,l:'3/8',from:0,to:1,parts:4,s:30,e:'Это чуть меньше половины'},
+ {k:'est',v:'line',t:'Где на шкале √50?',a:Math.sqrt(50),l:'√50',from:0,to:10,parts:10,s:25,e:'7² = 49, поэтому √50 чуть больше 7'},
+ {k:'poll',t:'Какую тему повторить?',o:['Проценты','Площади','Дроби','Степени'],s:20},
+ {k:'one',t:'В комнате 23 человека. Какова вероятность, что у двоих совпал день рождения?',o:['6%','23%','51%','90%'],a:2,s:30,x2:1,e:'Из 23 человек можно составить 253 пары'}];
+const BOTS=['Давид','Лев','Мариам','Нарек','Соня','Тимур','Юля'];
+const exact=q=>['tf','one','num'].includes(q.k);
+
+/* Очки: docs/system/game/explanation.md */
+function speed(t,T){return t<=T/4?1000:Math.round(1000-500*(Math.min(t,T)-T/4)/(T*.75))}
+function score(q,players,mode){ // players: [{ans:{v,t}|null,streak}] -> [{gain,ok,streak,base}]
+  const d=p=>Math.abs(p.ans.v-q.a), miss=q.k==='near'?players.filter(p=>p.ans&&d(p)>0).map(d).sort((a,b)=>a-b):[];
+  return players.map(p=>{
+    if(q.k==='poll')return{gain:0,ok:null,streak:p.streak,base:0};
+    if(!p.ans)return{gain:0,ok:false,streak:exact(q)?0:p.streak,base:0};
+    let base=0,ok=null,streak=p.streak,bonus=0;
+    if(exact(q)){ok=p.ans.v===q.a;streak=ok?streak+1:0;base=ok?(mode==='speed'?speed(p.ans.t,q.s):1000):0;bonus=streak>=3?100:0}
+    else if(q.k==='est')base=Math.max(0,Math.round(1000*(1-d(p)/((q.to-q.from)/4))));
+    else base=d(p)===0?1000:miss.length<2?800:Math.round(800*(miss.length-1-miss.indexOf(d(p)))/(miss.length-1));
+    if(q.x2)base*=2;
+    return{gain:base+bonus,ok,streak,base};
+  });
+}
+function parseNum(s){s=s.trim().replace(/[\s\u00a0]/g,'').replace(',','.');
+  if(/^-?\d+(\.\d+)?$/.test(s))return+s; const m=s.match(/^(-?\d+)\/(\d+)$/); return m&&+m[2]?m[1]/m[2]:null}
+
+let G,timers=[];
+const later=(f,ms)=>timers.push(setTimeout(f,ms)), stop=()=>{timers.forEach(clearTimeout);timers=[]};
+const me=()=>G.pl.find(p=>p.me), q=()=>QS[G.i], left=()=>Math.max(0,q().s-(performance.now()-G.t0)/1000);
+const place=p=>1+G.pl.filter(x=>x.score>p.score).length, sorted=()=>[...G.pl].sort((a,b)=>b.score-a.score);
+function fresh(){stop();G={phase:'new',mode:'speed',pl:[],i:-1,t0:0,open:true,hostOff:false,phOff:false,name:'',err:'',removed:false,pending:null,late:false,draft:null,show:false,log:[],early:false,touch:0};draw()}
+function add(name,isMe){G.pl.push({name,me:isMe,score:0,prev:0,streak:0,ans:null,res:null,right:0,bad:[]})}
+function create(){G.phase='lobby';BOTS.forEach((n,k)=>later(()=>{if(G.phase==='lobby'&&G.open&&!G.pl.some(p=>p.name===n)){add(n);draw()}},1500+k*900));draw()}
+function join(){const n=G.name.trim();
+  if(!n)G.err='Введите имя'; else if(G.pl.some(p=>p.name.toLowerCase()===n.toLowerCase()))G.err=`Имя занято. Подойдёт, например, «${n} К.»`;
+  else{G.err='';add(n.slice(0,20),true)} draw()}
+const online=()=>G.pl.filter(p=>!(p.me&&G.phOff));
+function ask(){stop();G.i++;G.phase='q';G.t0=performance.now();G.late=false;G.pending=null;G.draft=null;G.err='';G.show=false;
+  G.pl.forEach(p=>{p.ans=null;p.res=null;p.prev=p.score}); const Q=q();
+  G.pl.filter(p=>!p.me).forEach(p=>{const t=2+Math.random()*Math.min(9,Q.s*.6-2);later(()=>answer(p,botValue(Q)),t*1000)});
+  later(close,Q.s*1000);draw()}
+function botValue(Q){const r=Math.random(),n=Q.o&&Q.o.length;
+  if(Q.k==='poll')return Math.floor(r*n); if(Q.k==='tf'||Q.k==='one')return r<.6?Q.a:Math.floor(Math.random()*n);
+  if(Q.k==='num')return r<.55?Q.a:10; if(Q.k==='near')return Math.round(Q.a*(.4+Math.random()*1.3)/1000)*1000;
+  return Math.min(Q.to,Math.max(Q.from,Q.a+(Math.random()-.5)*.5*(Q.to-Q.from)))}
+function answer(p,v){if(G.phase!=='q'||p.ans||!G.pl.includes(p))return; p.ans={v,t:(performance.now()-G.t0)/1000};
+  if(online().every(x=>x.ans))close(); else draw()}
+function close(){if(G.phase!=='q')return;stop();const Q=q(),r=score(Q,G.pl,G.mode);
+  G.pl.forEach((p,i)=>{p.res=r[i];p.score+=r[i].gain;p.streak=r[i].streak;if(exact(Q)){if(r[i].ok)p.right++;else p.bad.push({i:G.i,v:p.ans&&p.ans.v})}});
+  if(exact(Q))G.log.push({i:G.i,ok:G.pl.filter(p=>p.res.ok).length/Math.max(1,G.pl.length)});
+  G.phase='review';draw()}
+function next(){if(G.phase==='review'){if(G.i===QS.length-1)G.phase='final';else if(q().k==='poll')return ask();else G.phase='table';draw()}else if(G.phase==='table')ask()}
+function finish(){stop();if(G.phase==='q'){G.early=G.i+1;G.pl.forEach(p=>{p.ans=null})}G.phase='final';draw()}
+function send(v){if(G.phOff){G.pending=v;draw()}else answer(me(),v)}
+
+/* Рисунки */
+const flask=(Q,v,o={})=>{const w=o.w||130,h=o.h||240,y=x=>6+(1-(x-Q.from)/(Q.to-Q.from))*(h-12);let s=`<rect x="3" y="4" width="${w-6}" height="${h-7}" rx="6" fill="#fff"/>`;
+  s+=`<path class="liq" d="${liq(w,h,v==null?h-6:y(v))}" fill="var(--blue)" opacity=".75"/>`;
+  for(let k=1;k<Q.parts;k++)s+=`<path d="M5 ${y(Q.from+k*(Q.to-Q.from)/Q.parts)}h${w*(k*2===Q.parts?.3:.2)}" stroke="var(--ink)" stroke-width="3"/>`;
+  s+=`<path d="M3 4V${h-11}q0 8 8 8H${w-11}q8 0 8-8V4" fill="none" stroke="var(--ink)" stroke-width="4" stroke-linecap="round"/>`;
+  if(o.ex)s+=`<path d="M-8 ${y(Q.a)}H${w+8}" stroke="var(--red)" stroke-width="5"/>`;
+  if(o.knob)s+=`<circle class="knob" cx="${w/2}" cy="${v==null?h-6:y(v)}" r="15" fill="var(--ink)" stroke="#fff" stroke-width="3"/>`;
+  return`<svg viewBox="-10 -10 ${w+20} ${h+20}" ${o.fit?'':`width="${w+20}" height="${h+20}"`} role="img" aria-label="Стакан">${s}</svg>`};
+const liq=(w,h,y)=>y>=h-7?'':`M5 ${y}H${w-5}V${Math.max(y,h-11)}q0 6-6 6H11q-6 0-6-6z`;
+const ruler=(Q,v,o={})=>{const w=280,x=a=>10+(a-Q.from)/(Q.to-Q.from)*260;let s=`<rect x="8" y="26" width="264" height="10" rx="5" fill="#fff" stroke="var(--ink)" stroke-width="3"/>`;
+  for(let k=0;k<=Q.parts;k++)s+=`<path d="M${x(Q.from+k*(Q.to-Q.from)/Q.parts)} 44v${k%Q.parts===0||k*2===Q.parts?16:9}" stroke="var(--ink)" stroke-width="2"/>`;
+  s+=`<text x="10" y="80" text-anchor="middle" font-size="17" font-weight="600" fill="var(--ink)">${fmt(Q.from)}</text><text x="270" y="80" text-anchor="middle" font-size="17" font-weight="600" fill="var(--ink)">${fmt(Q.to)}</text>`;
+  (o.all||[]).forEach(a=>s+=`<circle cx="${x(a)}" cy="31" r="6" fill="var(--blue)" stroke="#fff" stroke-width="2"/>`);
+  if(o.ex)s+=`<path d="M${x(Q.a)} 10V52" stroke="var(--red)" stroke-width="4"/>`;
+  if(o.knob||(v!=null&&!o.all))s+=`<circle class="knob" cx="${x(v==null?Q.from:v)}" cy="31" r="14" fill="var(--ink)" stroke="#fff" stroke-width="3"${o.ex?' opacity=".75"':''}/>`;
+  return`<svg viewBox="-8 0 296 88" width="100%" role="img" aria-label="Шкала">${s}</svg>`};
+const opts=(Q,tag)=>`<div class="an mt ${Q.k==='tf'?'v':''}">${Q.o.map((o,i)=>{const c=Q.k==='tf'?(i?0:2):i;return`<${tag} class="a${c}" ${tag==='button'?`data-a="${i}"`:''}>${Q.k==='tf'?'':`<b>${L[i]}</b>`}<span>${o}</span></${tag}>`}).join('')}</div>`;
+const head=()=>`<div class="row"><span>${G.i+1} из ${QS.length}</span><span class="num" data-t></span></div>`;
+const val=(Q,v)=>v==null?'нет ответа':Q.o?Q.o[v].toLowerCase():fmt(v);
+const right=Q=>Q.l||(Q.o?Q.o[Q.a]:fmt(Q.a));
+const nearest=n=>G.pl.filter(p=>p.ans).sort((a,b)=>Math.abs(a.ans.v-q().a)-Math.abs(b.ans.v-q().a)).slice(0,n);
+
+/* Экраны */
+function screen(){const Q=q();
+  if(G.phase==='new')return['','<div class="mida c"><p class="big">game.egor.am</p></div>'];
+  if(G.phase==='lobby')return['ap',`<p class="big">game.egor.am/K7MA</p><p>Счёт с ловушками</p>${G.open?'':'<p>Вход закрыт</p>'}<div class="names mt">${G.pl.map(p=>`<span>${esc(p.name)}</span>`).join('')}</div>`];
+  if(G.phase==='cancel')return['ap','<p class="big mida c">Игра отменена</p>'];
+  if(G.phase==='q')return['lv',head()+(Q.k==='est'?(Q.v==='glass'?`<div class="row" style="flex:1"><p class="big">${Q.t}</p><span style="height:33cqw;display:flex">${flask(Q,null,{fit:1})}</span></div>`:`<p class="big">${Q.t}</p><div class="mida">${ruler(Q,null)}</div>`):`<p class="big">${Q.t}</p>${Q.o?opts(Q,'div'):''}`)];
+  if(G.phase==='review'){
+    if(Q.o){const n=Q.o.map((_,i)=>G.pl.filter(p=>p.ans&&p.ans.v===i).length),m=Math.max(1,...n);
+      return['ap',`<p class="mid">${Q.k==='poll'?Q.t:(Q.k==='tf'?'':L[Q.a]+': ')+right(Q)}</p><p>${Q.e||''}</p><div class="mt">${Q.o.map((o,i)=>`<div class="bar ${Q.k!=='poll'&&i!==Q.a?'dim':''}"><b>${Q.k==='tf'?o:L[i]}</b><i class="a${Q.k==='tf'?(i?0:2):i}" style="width:${n[i]/m*100}%"></i><span>${n[i]}</span></div>`).join('')}</div>`]}
+    if(Q.k==='num')return['ap',`<div class="mida"><p class="num">${right(Q)}</p><p>${Q.e}</p></div><p class="mid">Верно ${G.pl.filter(p=>p.res.ok).length} из ${G.pl.length}</p>`];
+    const b=nearest(8);
+    if(Q.k==='near')return['ap',`<p class="mid">${right(Q)}</p><p>${Q.e}</p><div class="lead mida">${b.slice(0,5).map((p,i)=>`<b>${i+1}</b><span>${esc(p.name)}</span><span>${fmt(p.ans.v)}</span><span>+${p.res.gain}</span>`).join('')}</div>`];
+    const top=b[0]?`Точнее всех ${esc(b[0].name)}`:'Ответов нет';
+    return['ap',`<p class="mid">${top}</p><p>${Q.e}</p>`+(Q.v==='glass'?`<div class="gs">${b.map(p=>`<div>${flask(Q,p.ans.v,{w:60,h:190,ex:1,fit:1})}<b>${esc(p.name)}</b><span>+${p.res.gain}</span></div>`).join('')}</div>`
+      :`<div class="mida">${ruler(Q,null,{all:G.pl.filter(p=>p.ans).map(p=>p.ans.v),ex:1})}</div><div class="names">${b.slice(0,3).map(p=>`<span>${esc(p.name)} +${p.res.gain}</span>`).join('')}</div>`)];}
+  if(G.phase==='table'){const pr=p=>1+G.pl.filter(x=>x.prev>p.prev).length,up=p=>pr(p)-place(p),mx=Math.max(...G.pl.map(up));
+    return['ap',`<p class="mid">${G.i+1} из ${QS.length}</p><div class="lead mida">${sorted().slice(0,5).map(p=>`<b>${place(p)}</b><span>${esc(p.name)}</span><span>${G.i&&mx>0&&up(p)===mx?`<span class="up">↑ ${mx}</span>`:''}</span><span>${fmt(p.score)}</span>`).join('')}</div>`]}
+  const s=sorted(),pd=(p,h,c)=>p?`<div class="a${c}" style="height:${h}cqw"><b>${place(p)}</b>${esc(p.name)}<br>${fmt(p.score)}</div>`:'<span></span>';
+  return['ap',`<p class="mid c">Счёт с ловушками</p><div class="pod">${pd(s[1],25,1)}${pd(s[0],34,0)}${pd(s[2],20,2)}</div>`]}
+const msg=(a,b)=>`<div class="mida"><p class="big">${a}</p>${b?`<p>${b}</p>`:''}</div>`;
+function phone(){const p=me(),Q=q(),pl=p&&`<p class="mid">${place(p)}-е место</p>`;
+  if(G.removed)return['',msg('Ведущий удалил вас из игры')];
+  if(G.phase==='new')return['',msg('Ждём ведущего','Создайте игру на пульте')];
+  if(G.phase==='cancel')return['',msg('Игра отменена')];
+  if(!p){if(G.phase==='final')return['',msg('Игра закончилась')]; if(!G.open)return['',msg('Вход закрыт','Попросите ведущего открыть вход')];
+    if(G.pl.length>=30)return['',msg('Все места заняты','Попросите ведущего освободить место')];
+    return['',`<p class="mid">Счёт с ловушками</p><div class="mida"><label>Ваше имя<input id="nm" class="in ${G.err?'e':''}" maxlength="20" autocomplete="off" value="${esc(G.name)}"></label>${G.err?`<p class="err" role="alert">${esc(G.err)}</p>`:''}</div><button class="btn" data-do="join">Войти</button>`]}
+  if(G.phOff&&!(G.phase==='q'&&!p.ans))return['',msg('Нет связи','Проверьте интернет. Очки сохранены.')];
+  if(G.phase==='lobby')return['ap',`<div class="mida c"><p class="xl">${esc(p.name)}</p><p>Ждём начала</p></div><p class="c">Вошли ${G.pl.length}</p>`];
+  if(G.phase==='q'){
+    if(p.ans)return['lv',head()+msg('Ответ принят')];
+    const off=G.phOff?`<p class="note">Нет связи. ${G.pending!=null?'Отправляем ещё раз…':'Проверьте интернет.'}</p>`:'',t=`<p class="q">${Q.t}</p>`;
+    if(G.pending!=null)return['lv',head()+t+`<div class="mida">${off}</div>`];
+    if(Q.o)return['lv',head()+t+(Q.k==='poll'?'<p>Без очков</p>':'')+off+opts(Q,'button')];
+    if(Q.k==='est')return['lv',head()+t+off+`<div class="mida"><div class="drag ${Q.v==='line'?'sl':''}" style="${Q.v==='glass'?'width:150px':''}" tabindex="0" role="slider" aria-label="Отметка" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${G.draft==null?0:Math.round((G.draft-Q.from)/(Q.to-Q.from)*100)}">${Q.v==='glass'?flask(Q,G.draft,{knob:1}):ruler(Q,G.draft,{knob:1})}</div></div><button class="btn" data-do="est" ${G.draft==null?'disabled':''}>Ответить</button>`];
+    return['lv',head()+t+off+`<div class="mida"><input id="nu" class="in ${G.err?'e':''}" inputmode="decimal" placeholder="Число" aria-label="Ответ" autocomplete="off" value="${esc(G.draft||'')}">${G.err?`<p class="err" role="alert">${G.err}</p>`:''}${Q.k==='near'?'<p>Чем ближе, тем больше очков. Скорость не важна.</p>':''}</div><button class="btn" data-do="num">Ответить</button>`]}
+  if(G.phase==='review'||G.phase==='table'){
+    if(G.hostOff)return['ap',msg('Ждём ведущего','У него пропала связь')+pl];
+    if(G.phase==='table'){const a=G.pl.filter(x=>x.score>p.score).sort((x,y)=>x.score-y.score)[0];return['',`<div class="mida"><p class="big">${place(p)}-е место</p><p class="num">${fmt(p.score)}</p>${a?`<p>До участника ${esc(a.name)} ${fmt(a.score-p.score)}</p>`:''}</div>`]}
+    const r=p.res; if(!r)return['',msg('Ждём следующий вопрос')];
+    if(!p.ans)return['',msg('Время вышло',G.late?'Ответ опоздал':'')+pl];
+    if(Q.k==='poll')return['ap',msg('Ответ принят')+pl];
+    if(Q.k==='est')return['ap',`<p class="num">+${r.gain}</p><div class="mida c">${Q.v==='glass'?flask(Q,p.ans.v,{ex:1}):ruler(Q,p.ans.v,{ex:1})}</div>`+pl];
+    if(Q.k==='near')return['ap',`<div class="mida"><p class="num">+${r.gain}</p><p>Верный ответ</p><p class="big">${right(Q)}</p></div>`+pl];
+    if(r.ok)return['ap',`<div class="mida"><p class="big">Верно</p><p class="num">+${r.gain}</p>${r.gain>r.base?`<p>${r.base} и ещё 100 за ${r.streak} верных подряд</p>`:''}</div>`+pl];
+    return['',`<div class="mida"><p class="big">Неверно</p><p>Верный ответ</p><p class="num">${right(Q)}</p><p>${Q.e}</p></div>`+pl]}
+  const n=p.right+p.bad.length;
+  return['',`<p class="big">${place(p)}-е место</p><p class="num">${fmt(p.score)}</p>${G.early?`<p>Ведущий завершил игру. Вопрос ${G.early} не засчитан.</p>`:''}${n?`<p>Верно ${p.right} из ${n}</p>`:''}${p.bad.length?`<p class="mid" style="margin-top:14px">Ошибки</p>${p.bad.map(b=>`<p><b>${QS[b.i].t}</b><br>Ответ: ${val(QS[b.i],QS[b.i].a)}. ${b.v==null?'Вы не ответили':'Вы: '+val(QS[b.i],b.v)}</p>`).join('')}`:''}`]}
+const list=(f,o='')=>`<ul class="pl ${o}">${G.pl.map((p,i)=>`<li><span>${esc(p.name)}</span><span>${p.me&&G.phOff?'нет связи ':''}${f(p,i)}</span></li>`).join('')}</ul>`;
+function panel(){const Q=q(),del=(p,i)=>`<button class="lk" data-del="${i}" aria-label="Удалить ${esc(p.name)}">Удалить</button>`;
+  if(G.hostOff)return msg('Нет связи','Проверьте интернет. Игра сохранена.');
+  if(G.phase==='new')return`<p class="mid">Новая игра</p><p><b>Очки</b></p><div class="seg"><button class="btn" data-m="speed" aria-pressed="${G.mode==='speed'}">За скорость</button><button class="btn" data-m="exact" aria-pressed="${G.mode==='exact'}">За точность</button></div><div class="btns"><button class="btn" data-do="create">Создать</button></div>`;
+  if(G.phase==='lobby'){const few=online().length<2;return`<p class="mid">${G.pl.length} из 30</p>${list(del)}<div class="btns"><button class="btn" data-do="ask" ${few?'disabled':''}>Начать</button><button class="btn o" data-do="door">${G.open?'Закрыть вход':'Открыть вход'}</button><button class="btn x" data-do="cancel">Отменить игру</button></div>${few?`<p>Нужны два участника</p>`:''}`}
+  const end='<button class="btn x" data-do="finish">Завершить игру</button>',go='<button class="btn" data-do="next">Дальше</button>';
+  if(G.phase==='q')return`<div class="row"><span>${G.i+1} из ${QS.length}</span><span class="mid" data-t></span></div>${Q.k==='poll'?'':G.show?`<p><b>${right(Q)}</b></p>`:'<button class="lk" data-do="show">Показать ответ</button>'}${list(p=>p.ans?'✓':'')}<div class="btns"><button class="btn" data-do="close">Закрыть приём</button>${end}</div>`;
+  if(G.phase==='review')return`<p class="mid">${exact(Q)?`Верно ${G.pl.filter(p=>p.res&&p.res.ok).length} из ${G.pl.length}`:Q.k==='poll'?'Опрос':'Верный ответ '+right(Q)}</p>${list(p=>!p.res||!p.ans?'–':exact(Q)?(p.res.ok?'✓':'✕'):Q.k==='poll'?L[p.ans.v]:'+'+p.res.gain)}<div class="btns">${go}${end}</div>`;
+  if(G.phase==='table'){const n=QS[G.i+1];return`<p class="mid">Следующий вопрос</p><p>${n.t}</p><p class="s">${n.s} с${n.x2?', очки вдвое':''}</p><div class="btns">${go}${end}</div>`}
+  if(G.phase==='cancel')return`<p class="mid">Игра отменена</p><div class="btns"><button class="btn" data-do="again">Запустить ещё раз</button></div>`;
+  return`<p class="mid">Итоги</p>${G.log.length?`<p>Доля верных ответов</p><ul class="pl one">${[...G.log].sort((a,b)=>a.ok-b.ok).map(l=>`<li><span>${QS[l.i].t}</span><span>${Math.round(l.ok*100)}%</span></li>`).join('')}</ul>`:''}<div class="btns"><button class="btn" data-do="again">Запустить ещё раз</button></div>`}
+
+/* Перерисовываем экран, только если он изменился: ввод и перетаскивание не сбиваются */
+const last={};
+function put(el,cls,html){const k=cls+html;if(last[el.dataset.k]===k)return;last[el.dataset.k]=k;
+  const f=document.activeElement,id=el.contains(f)&&f.id;el.className=cls;el.innerHTML=html;if(id&&$('#'+id)){const x=$('#'+id);x.focus();x.setSelectionRange?.(x.value.length,x.value.length)}}
+const eS=$('.scr>div'),eP=$('.ph>div'),eC=$('.pc');eS.dataset.k='s';eP.dataset.k='p';eC.dataset.k='c';
+function draw(){let a=screen();put(eS,...a);a=phone();put(eP,...a);put(eC,'pc',panel());
+  $('#offP').setAttribute('aria-pressed',G.phOff);$('#offP').textContent=G.phOff?'Подключить телефон':'Отключить телефон';
+  $('#offH').setAttribute('aria-pressed',G.hostOff);$('#offH').textContent=G.hostOff?'Подключить ведущего':'Отключить ведущего';tick()}
+function tick(){if(!G||G.phase!=='q')return;const t=left();document.querySelectorAll('[data-t]').forEach(e=>e.textContent=Math.ceil(t));
+  for(const e of[eS,eP])e.style.setProperty('--t',t/q().s*100+'%')}
+setInterval(tick,100);
+
+const DO={create,join,next,finish,close,ask:()=>{if(G.phase==='lobby')ask()},show(){G.show=true;draw()},door(){G.open=!G.open;draw()},cancel(){stop();G.phase='cancel';draw()},
+  again(){const n=me()?.name||G.name,m=G.mode;fresh();G.name=n;G.mode=m;draw()},est(){if(G.draft!=null)send(G.draft)},
+  num(){const v=parseNum($('#nu').value);G.draft=$('#nu').value;if(v==null){G.err='Введите число, например 12,5 или 1/2';draw()}else{G.err='';send(v)}}};
+document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.disabled)return;const d=b.dataset;
+  if(d.do)DO[d.do]();else if(d.a)send(+d.a);else if(d.m){G.mode=d.m;draw()}
+  else if(d.del){const p=G.pl[+d.del];G.pl.splice(+d.del,1);if(p.me)G.removed=true;draw()}
+  else if(d.v){document.body.dataset.v=d.v;tabs()}});
+document.addEventListener('input',e=>{if(e.target.id==='nm')G.name=e.target.value;if(e.target.id==='nu')G.draft=e.target.value});
+document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='nm')join();if(e.key==='Enter'&&e.target.id==='nu')DO.num();
+  if(e.target.classList.contains('drag')){const s=/Up|Right/.test(e.key)?1:/Down|Left/.test(e.key)?-1:0;if(s){e.preventDefault();const Q=q(),r=Q.to-Q.from;setMark(e.target,(G.draft??Q.from)+s*r/100)}}});
+function setMark(el,v){const Q=q();if(G.phase!=='q'||Q.k!=='est')return;const first=G.draft==null;G.draft=Math.min(Q.to,Math.max(Q.from,v));const f=(G.draft-Q.from)/(Q.to-Q.from),k=el.querySelector('.knob');
+  if(Q.v==='glass'){const y=6+(1-f)*228;k.setAttribute('cy',y);el.querySelector('.liq').setAttribute('d',liq(130,240,y))}else k.setAttribute('cx',10+f*260);
+  el.setAttribute('aria-valuenow',Math.round(f*100));if(first)$('[data-do=est]').disabled=false}
+let held=null;
+function drag(e){const Q=q(),b=held.querySelector('svg').getBoundingClientRect(),r=Q.to-Q.from;
+  setMark(held,Q.from+r*(Q.v==='glass'?1-((e.clientY-b.top)/b.height*260-16)/228:((e.clientX-b.left)/b.width*296-18)/260))}
+document.addEventListener('pointerdown',e=>{held=e.target.closest('.drag');if(held){e.preventDefault();held.focus({preventScroll:true});drag(e)}});
+document.addEventListener('pointermove',e=>{if(held&&held.isConnected)drag(e)});
+for(const t of['pointerup','pointercancel'])document.addEventListener(t,()=>{held=null});
+$('#offP').onclick=()=>{G.phOff=!G.phOff;const p=me();
+  if(!G.phOff&&G.pending!=null&&p){const v=G.pending;G.pending=null;if(G.phase==='q')return answer(p,v),draw();G.late=true}
+  if(G.phOff&&G.phase==='q'&&online().some(x=>x.ans)&&online().every(x=>x.ans))return close();draw()};
+$('#offH').onclick=()=>{G.hostOff=!G.hostOff;draw()};
+$('#re').onclick=()=>{fresh()};
+function tabs(){document.querySelectorAll('nav button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===document.body.dataset.v))}
+if(innerWidth<=900)document.body.dataset.v='C';
+tabs();fresh();
+</script></body></html>
