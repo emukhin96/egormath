@@ -49,10 +49,11 @@ label{display:block}.in{display:block;width:100%;border:2px solid var(--ink);bor
 .drag{touch-action:none;cursor:grab;display:block;margin:auto}.sl{padding:24px 16px 8px}
 .seg{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:6px 0 0}.seg .btn[aria-pressed=false]{background:#fff;color:var(--ink)}
 .katex{font-size:1.12em}.fx{white-space:nowrap}.fx .katex{white-space:normal}.an .o{flex:1;width:100%;overflow-wrap:anywhere}.ph .o>.fx:only-child .katex{font-size:1.5em}.ph>div .an.l{grid-template-columns:1fr}.ph>div .an.l>*{height:56px;flex-direction:row;align-items:center;justify-content:flex-start;gap:12px;padding:6px 12px}.ph>div .an.l b{font-size:24px}.scr .mid+p{margin-top:1.2cqw}
+.wh{background:#fff}.lv.wh{background:linear-gradient(to right,var(--ap) var(--t,100%),var(--pale) var(--t,100%)) top/100% 14px no-repeat,#fff}.ph>.lv.wh{padding-top:30px}
 .pb{flex:1;min-height:0;display:grid;gap:2cqw;grid-template-columns:minmax(0,1fr)}.pb.h{grid-template-columns:repeat(2,minmax(0,1fr))}.pb.w{grid-template-rows:minmax(0,1fr) auto}
 .scr .pb{margin-top:1.4cqw}.scr .pb .an{margin:0;grid-template-columns:1fr;align-content:center}.scr .pb.w .an{grid-template-columns:repeat(4,1fr)}.scr .pb.w .an.two{grid-template-columns:1fr 1fr}.pb .bars{align-self:center}
 .pic{container-type:size;display:grid;place-items:center;border:0;background:none;padding:0;width:100%;height:100%}.pic img{display:block;width:min(100cqw,calc(100cqh*var(--r)),var(--m));height:auto;background:#fff;border-radius:4px}
-.pic img.dr{mix-blend-mode:multiply;background:none;filter:brightness(var(--lt))}.ph .pic{flex:1;min-height:150px;height:auto;margin:10px 0;cursor:zoom-in}.ph>.im .an>*{height:60px;flex-direction:row;align-items:center;justify-content:flex-start;gap:10px;padding:8px 12px}.ph>.im .an b{font-size:24px}.ph>.im .an.v>*{height:54px;font-size:20px}
+.ph .pic{flex:1;min-height:150px;height:auto;margin:10px 0;cursor:zoom-in}.ph>.im .an>*{height:60px;flex-direction:row;align-items:center;justify-content:flex-start;gap:10px;padding:8px 12px}.ph>.im .an b{font-size:24px}.ph>.im .an.v>*{height:54px;font-size:20px}
 .zs{flex:1;min-height:0;overflow:auto;container-type:size;display:grid;background:#fff;margin:8px -18px -18px;border:0;padding:0}.zs img{margin:auto;display:block;width:min(100cqw,calc(100cqh*var(--r)));height:auto;cursor:zoom-in}.zs.on img{width:calc(2.5*min(100cqw,calc(100cqh*var(--r))));cursor:zoom-out}
 .ed{display:grid;gap:10px}textarea.in{min-height:76px;resize:vertical}.op{display:grid;grid-template-columns:36px 1fr 84px;gap:8px;align-items:center}.op>b{color:#fff;font:var(--d);font-size:18px;border-radius:7px;display:grid;place-items:center;height:44px}.op .in{margin:0;padding:9px 11px}.op label{display:flex;gap:6px;align-items:center;min-height:44px}
 .tl{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.tl .btn{width:auto;padding:9px 14px;min-height:44px}.tl input[type=file]{position:absolute;opacity:0;width:1px;height:1px}.tl label:focus-within{outline:3px solid var(--blue);outline-offset:2px}
@@ -78,7 +79,7 @@ const QS=[
  {k:'tf',t:'Число 1 простое',a:1,s:15,o:['Верно','Неверно'],e:'У простого числа ровно два делителя, а у числа 1 только один'},
  {k:'one',t:'Сторону квадрата увеличили в 3 раза. Во сколько раз выросла площадь?',o:['3','6','9','27'],a:2,s:20,e:'Площадь растёт как квадрат стороны: 3 × 3 = 9'},
  {k:'one',t:'Чему равно $\\dfrac{1}{2}+\\dfrac{1}{3}$?',o:['$\\frac{2}{5}$','$\\frac{5}{6}$','$\\frac{1}{6}$','$\\frac{2}{6}$'],a:1,s:20,e:'$\\frac{1}{2}+\\frac{1}{3}=\\frac{3}{6}+\\frac{2}{6}=\\frac{5}{6}$'},
- {k:'one',t:'Чему равен угол $\\alpha$?',img:{u:ANGLE,lt:1,w:1200,h:800,alt:'Треугольник ABC: угол A равен 50 градусов, угол B равен 60 градусов, альфа — внешний угол при вершине C'},o:['$70^\\circ$','$110^\\circ$','$120^\\circ$','$130^\\circ$'],a:1,s:30,e:'Внешний угол равен сумме двух других: $50^\\circ+60^\\circ$'},
+ {k:'one',t:'Чему равен угол $\\alpha$?',img:{u:ANGLE,w:1200,h:800,alt:'Треугольник ABC: угол A равен 50 градусов, угол B равен 60 градусов, альфа — внешний угол при вершине C'},o:['$70^\\circ$','$110^\\circ$','$120^\\circ$','$130^\\circ$'],a:1,s:30,e:'Внешний угол равен сумме двух других: $50^\\circ+60^\\circ$'},
  {k:'num',t:'Бита и мяч стоят 110 рублей. Бита дороже мяча на 100. Сколько стоит мяч?',a:5,s:45,e:'5 + 105 = 110'},
  {k:'near',t:'Сколько секунд в неделе?',a:604800,s:40,e:'7 × 24 × 3600'},
  {k:'est',v:'glass',t:'Налейте $\\frac{3}{8}$ стакана',a:3/8,l:'$\\frac{3}{8}$',from:0,to:1,parts:4,s:30,e:'Это чуть меньше половины'},
@@ -101,11 +102,7 @@ function fit(el){const go=()=>{let min=1;for(const k of el.querySelectorAll('.ka
     const h=Math.max(...[...k.querySelectorAll('.base')].map(b=>b.getBoundingClientRect().height)),H=c.matches('.o')&&c.parentElement.clientHeight-10;if(H>0&&h>H)k.style.fontSize=parseFloat(getComputedStyle(k).fontSize)*H/h+'px'}return min};
   const an=el.querySelector('.an'),row=el.querySelector('.pb.w');an?.classList.remove('l','two');if(go()<.8&&an){if(el===eP)an.classList.add('l');else if(row)an.classList.add('two');go()}}
 /* Картинка видна целиком, пропорции свои, увеличение не больше двух раз */
-/* Чертёж: край картинки почти белый. Его белый фон растворяется в фоне экрана, фотография остаётся как есть */
-function whiteEdge(i){const n=64,c=document.createElement('canvas');c.width=c.height=n;const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,n,n);x.drawImage(i,0,0,n,n);const d=x.getImageData(0,0,n,n).data,v=[];
-  for(let k=0;k<n*n;k++){const X=k%n,Y=k/n|0;if(X&&Y&&X<n-1&&Y<n-1)continue;const p=[d[4*k],d[4*k+1],d[4*k+2]];v.push(Math.max(...p)-Math.min(...p)>24?0:Math.min(...p))}
-  v.sort((a,b)=>a-b);return v[v.length*.1|0]>=215?255/v[v.length*.1|0]:0}
-const im=g=>`<img ${g.lt?`class="dr"`:''} src="${g.u}" alt="${esc(g.alt||'Картинка к вопросу')}" style="--r:${g.w/g.h};--m:${2*g.w}px;--lt:${g.lt||1}" draggable="false">`;
+const im=g=>`<img src="${g.u}" alt="${esc(g.alt||'Картинка к вопросу')}" style="--r:${g.w/g.h};--m:${2*g.w}px" draggable="false">`;
 const pic=g=>`<div class="pic">${im(g)}</div>`;
 const pb=(Q,x)=>`<div class="pb ${x?(Q.img.w/Q.img.h>(Q.o.some(o=>!o.includes('$')&&o.length>12)?2.4:1.6)?'w':'h'):''}">${pic(Q.img)}${x}</div>`;
 
@@ -183,12 +180,12 @@ function screen(){const Q=q();
   if(G.phase==='new')return['','<div class="mida c"><p class="big">game.egor.am</p></div>'];
   if(G.phase==='lobby')return['ap',`<p class="big">game.egor.am/K7MA</p><p>Счёт с ловушками</p>${G.open?'':'<p>Вход закрыт</p>'}<div class="names mt">${G.pl.map(p=>`<span>${esc(p.name)}</span>`).join('')}</div>`];
   if(G.phase==='cancel')return['ap','<p class="big mida c">Игра отменена</p>'];
-  if((G.phase==='q'||G.phase==='edit')&&Q.img)return['lv',`<div class="row" style="align-items:flex-start"><div><span>${G.phase==='edit'?1:G.i+1} из ${QS.length}</span><p class="mid">${tx(Q.t)}</p></div><span class="num" data-t></span></div>`+pb(Q,Q.o?opts(Q,'div'):'')];
+  if((G.phase==='q'||G.phase==='edit')&&Q.img)return['lv wh',`<div class="row" style="align-items:flex-start"><div><span>${G.phase==='edit'?1:G.i+1} из ${QS.length}</span><p class="mid">${tx(Q.t)}</p></div><span class="num" data-t></span></div>`+pb(Q,Q.o?opts(Q,'div'):'')];
   if(G.phase==='q'||G.phase==='edit')return['lv',head()+(Q.k==='est'?(Q.v==='glass'?`<div class="row" style="flex:1"><p class="big">${tx(Q.t)}</p><span style="height:33cqw;display:flex">${flask(Q,null,{fit:1})}</span></div>`:`<p class="big">${tx(Q.t)}</p><div class="mida">${ruler(Q,null)}</div>`):`<p class="big">${tx(Q.t)}</p>${Q.o?opts(Q,'div'):''}`)];
   if(G.phase==='review'){
     if(Q.o){const n=Q.o.map((_,i)=>G.pl.filter(p=>p.ans&&p.ans.v===i).length),m=Math.max(1,...n);
-      return['ap',`<p class="mid">${Q.k==='poll'?tx(Q.t):(Q.k==='tf'?'':L[Q.a]+': ')+right(Q)}</p><p>${tx(Q.e)}</p>${Q.img?`<div class="pb h">${pic(Q.img)}<div class="bars">`:'<div class="mt">'}${Q.o.map((o,i)=>`<div class="bar ${Q.k!=='poll'&&i!==Q.a?'dim':''}"><b>${Q.k==='tf'?o:L[i]}</b><i class="a${Q.k==='tf'?(i?0:2):i}" style="width:${n[i]/m*100}%"></i><span>${n[i]}</span></div>`).join('')}</div>${Q.img?'</div>':''}`]}
-    if(Q.k==='num'&&Q.img)return['ap',`<p class="mid">${right(Q)}</p><p>${tx(Q.e)}</p>${pb(Q,'')}`];
+      return[Q.img?'wh':'ap',`<p class="mid">${Q.k==='poll'?tx(Q.t):(Q.k==='tf'?'':L[Q.a]+': ')+right(Q)}</p><p>${tx(Q.e)}</p>${Q.img?`<div class="pb h">${pic(Q.img)}<div class="bars">`:'<div class="mt">'}${Q.o.map((o,i)=>`<div class="bar ${Q.k!=='poll'&&i!==Q.a?'dim':''}"><b>${Q.k==='tf'?o:L[i]}</b><i class="a${Q.k==='tf'?(i?0:2):i}" style="width:${n[i]/m*100}%"></i><span>${n[i]}</span></div>`).join('')}</div>${Q.img?'</div>':''}`]}
+    if(Q.k==='num'&&Q.img)return['wh',`<p class="mid">${right(Q)}</p><p>${tx(Q.e)}</p>${pb(Q,'')}`];
     if(Q.k==='num')return['ap',`<div class="mida"><p class="num">${right(Q)}</p><p>${tx(Q.e)}</p></div><p class="mid">Верно ${G.pl.filter(p=>p.res.ok).length} из ${G.pl.length}</p>`];
     const b=nearest(8);
     if(Q.k==='near')return['ap',`<p class="mid">${right(Q)}</p><p>${tx(Q.e)}</p><div class="lead mida">${b.slice(0,5).map((p,i)=>`<b>${i+1}</b><span>${esc(p.name)}</span><span>${fmt(p.ans.v)}</span><span>+${p.res.gain}</span>`).join('')}</div>`];
@@ -202,8 +199,8 @@ function screen(){const Q=q();
 const msg=(a,b)=>`<div class="mida"><p class="big">${a}</p>${b?`<p>${b}</p>`:''}</div>`;
 const shot=Q=>Q.img?`<button class="pic" data-do="zoom" aria-label="Увеличить картинку">${im(Q.img)}</button>`:'';
 function phone(){const p=me(),Q=q();
-  if(G.zoom&&Q&&Q.img&&(G.phase==='edit'||(G.phase==='q'&&p&&!p.ans)))return['lv',head()+`<button class="lk" style="align-self:flex-start" data-do="unzoom">Закрыть</button><button class="zs" data-do="z2" aria-label="Приблизить">${im(Q.img)}</button>`];
-  if(G.phase==='edit')return['lv'+(Q.img?' im':''),head()+`<p class="q">${tx(Q.t)}</p>${shot(Q)}`+(Q.o?opts(Q,'div'):'<div class="mida"><span class="in">Число</span></div><span class="btn c">Ответить</span>')];
+  if(G.zoom&&Q&&Q.img&&(G.phase==='edit'||(G.phase==='q'&&p&&!p.ans)))return['lv wh',head()+`<button class="lk" style="align-self:flex-start" data-do="unzoom">Закрыть</button><button class="zs" data-do="z2" aria-label="Приблизить">${im(Q.img)}</button>`];
+  if(G.phase==='edit')return['lv'+(Q.img?' im wh':''),head()+`<p class="q">${tx(Q.t)}</p>${shot(Q)}`+(Q.o?opts(Q,'div'):'<div class="mida"><span class="in">Число</span></div><span class="btn c">Ответить</span>')];
   const pl=p&&`<p class="mid">${place(p)}-е место</p>`;
   if(G.removed)return['',msg('Ведущий удалил вас из игры')];
   if(G.phase==='new')return['',msg('Ждём ведущего','Создайте игру на пульте')];
@@ -262,7 +259,7 @@ function save(){const e=G.ed,bad=[e.t,...(e.k==='one'?e.o:[]),e.e].flatMap(badTe
   const Q={...edQ(),src:e};if(QS[0].own)QS[0]=Q;else QS.unshift(Q);G.phase='new';draw()}
 function takeImg(f){if(!f||G.phase!=='edit')return;const no=()=>{G.imgErr='Подходят PNG, JPG и WebP до 10 МБ';build()};
   if(!/^image\/(png|jpeg|webp)$/.test(f.type)||f.size>1e7)return no();
-  const u=URL.createObjectURL(f),i=new Image;i.onload=()=>{if(G.phase!=='edit')return;G.imgErr='';G.ed.img={u,w:i.naturalWidth,h:i.naturalHeight,lt:whiteEdge(i)};build()};i.onerror=no;i.src=u}
+  const u=URL.createObjectURL(f),i=new Image;i.onload=()=>{if(G.phase!=='edit')return;G.imgErr='';G.ed.img={u,w:i.naturalWidth,h:i.naturalHeight};build()};i.onerror=no;i.src=u}
 /* Формула: курсор внутри $…$ открывает её, иначе вставляется новая */
 async function fx(){const f=$('#'+G.fld)||$('#et'),v=f.value,c=f.selectionStart??v.length;G.fld=f.id;let a=c,b=f.selectionEnd??c,cur='';
   for(const m of v.matchAll(/\$(?:\\.|[^$\\])+\$/g))if(m.index<c&&c<m.index+m[0].length){a=m.index;b=a+m[0].length;cur=m[0].slice(1,-1)}
@@ -275,7 +272,7 @@ function edIn(t){const e=G.ed;if(!e)return;if(t.id==='et')e.t=t.value;else if(t.
 
 /* Перерисовываем экран, только если он изменился: ввод и перетаскивание не сбиваются */
 const last={};
-function put(el,cls,html){if(el===eP)cls+=el===eP&&/class="pic"/.test(html)&&!/ im/.test(cls)?' im':'';const k=cls+html;if(last[el.dataset.k]===k)return;last[el.dataset.k]=k;
+function put(el,cls,html){if(el===eP)cls+=el===eP&&/class="pic"/.test(html)&&!/ im/.test(cls)?' im wh':'';const k=cls+html;if(last[el.dataset.k]===k)return;last[el.dataset.k]=k;
   const f=document.activeElement,id=el.contains(f)&&f.id;el.className=cls;el.innerHTML=html;fit(el);if(id&&$('#'+id)){const x=$('#'+id);x.focus();x.setSelectionRange?.(x.value.length,x.value.length)}}
 const eS=$('.scr>div'),eP=$('.ph>div'),eC=$('.pc');eS.dataset.k='s';eP.dataset.k='p';eC.dataset.k='c';
 function draw(){let a=screen();put(eS,...a);a=phone();put(eP,...a);put(eC,'pc',panel());
