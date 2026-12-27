@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Прототип викторины</title>
-<meta name="claude:search" content="Кликабельный прототип викторины в стиле Kahoot. На одной странице работают общий экран, телефон участника и пульт ведущего. Десять вопросов шести типов, есть вопросы с картинкой и формулами. Можно добавить свой вопрос. Остальных участников играет программа.">
+<meta name="claude:search" content="Кликабельный прототип викторины в стиле Kahoot. На одной странице работают общий экран, телефон участника и пульт ведущего. Тринадцать вопросов девяти типов, есть вопросы с картинкой и формулами. Можно добавить свой вопрос. Остальных участников играет программа.">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geologica:wght@700&family=Golos+Text:wght@400;600&display=swap">
 <link rel="stylesheet" href="../../../public_html/static/vendor/katex/katex.min.css">
 <style>
@@ -48,14 +48,19 @@ label{display:block}.in{display:block;width:100%;border:2px solid var(--ink);bor
 .gs{display:flex;justify-content:space-around;align-items:flex-end;flex:1;text-align:center;font-size:2.4cqw}.gs div{flex:1}.gs svg{height:26cqw;width:auto;display:block;margin:0 auto 1cqw}.gs b,.gs span{display:block;line-height:1.3}
 .drag{touch-action:none;cursor:grab;display:block;margin:auto}.sl{padding:24px 16px 8px}
 .seg{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:6px 0 0}.seg .btn[aria-pressed=false]{background:#fff;color:var(--ink)}
-.chip{color:#fff;border-radius:5px;padding:2px 8px;font-weight:600}.ok,.no{font-weight:600;font-size:18px;margin-left:8px}.ok{color:var(--green)}.no{color:var(--red)}.katex{font-size:1.12em}.fx{white-space:nowrap}.fx .katex{white-space:normal}.an .o{flex:1;width:100%;overflow-wrap:anywhere}.ph .o>.fx:only-child .katex{font-size:1.5em}.ph>div .an.l{grid-template-columns:1fr}.ph>div .an.l>*{height:56px;flex-direction:row;align-items:center;justify-content:flex-start;gap:12px;padding:6px 12px}.ph>div .an.l b{font-size:24px}.scr .mid+p{margin-top:1.2cqw}
+.chip{color:#fff;border-radius:5px;padding:2px 8px;font-weight:600}.ok,.no{font-weight:600;font-size:18px;margin-left:8px}.ok{color:var(--green)}.no{color:var(--red)}.chip.ink{background:var(--ink)}
+.lns{display:grid;gap:8px;margin-top:auto}.lns>*{display:flex;align-items:center;gap:12px;border:0;border-radius:8px;background:#fff;text-align:left;padding:6px 12px;min-height:46px;font-size:17px;width:100%}.lns b{font:var(--d);font-size:20px;min-width:16px}.lns .o{flex:1}.wh .lns>*{background:var(--pale)}
+.ph .lns .o>.fx:only-child .katex{font-size:1.2em}.scr .lns{gap:.9cqw;margin:auto 0 0}.scr .lns>*{min-height:0;height:5.6cqw;padding:0 2cqw;font-size:2.8cqw;gap:2cqw}.scr .lns b{font-size:3cqw;min-width:2.4cqw}.lns .bad{background:var(--red);color:#fff}.scr .lns.rv>*{height:5.2cqw}
+.cl ol{margin:8px 0;padding:0;list-style:none;display:grid;gap:8px}.cl li{background:#fff;border-radius:8px;padding:9px 12px;font-weight:600}.wh .cl li{background:var(--pale)}.pr{font-weight:600}.scr .cl{flex:1;display:flex;flex-direction:column;justify-content:space-between;margin-top:1.6cqw}.scr .cl ol{gap:1.2cqw;margin:0}.scr .cl li{padding:1.2cqw 2.4cqw;font-size:3.4cqw}
+.ct{display:grid;grid-template-columns:auto 1fr;gap:1cqw 3cqw;align-items:baseline;font-weight:600;font-size:3cqw}.ct b{font:var(--d);font-size:4cqw}.ct.h{grid-template-columns:auto 1fr auto;margin-bottom:0}.ct i{font-style:normal;font-weight:400;font-size:2.5cqw}
+.katex{font-size:1.12em}.fx{white-space:nowrap}.fx .katex{white-space:normal}.an .o{flex:1;width:100%;overflow-wrap:anywhere}.ph .o>.fx:only-child .katex{font-size:1.5em}.ph>div .an.l{grid-template-columns:1fr}.ph>div .an.l>*{height:56px;flex-direction:row;align-items:center;justify-content:flex-start;gap:12px;padding:6px 12px}.ph>div .an.l b{font-size:24px}.scr .mid+p{margin-top:1.2cqw}
 .wh{background:#fff}.lv.wh{background:linear-gradient(to right,var(--ap) var(--t,100%),var(--pale) var(--t,100%)) top/100% 14px no-repeat,#fff}.ph>.lv.wh{padding-top:30px}
 .pb{flex:1;min-height:0;display:grid;gap:2cqw;grid-template-columns:minmax(0,1fr)}.pb.h{grid-template-columns:repeat(2,minmax(0,1fr))}.pb.w{grid-template-rows:minmax(0,1fr) auto}
 .scr .pb{margin-top:1.4cqw}.scr .pb .an{margin:0;grid-template-columns:1fr;align-content:center}.scr .pb.w .an{grid-template-columns:repeat(4,1fr)}.scr .pb.w .an.two{grid-template-columns:1fr 1fr}.pb .bars{align-self:center}
 .pic{container-type:size;display:grid;place-items:center;border:0;background:none;padding:0;width:100%;height:100%}.pic img{display:block;width:min(100cqw,calc(100cqh*var(--r)),var(--m));height:auto;background:#fff;border-radius:4px}
 .ph .pic{flex:1;min-height:150px;height:auto;margin:10px 0;cursor:zoom-in}.ph>.im .an>*{height:60px;flex-direction:row;align-items:center;justify-content:flex-start;gap:10px;padding:8px 12px}.ph>.im .an b{font-size:24px}.ph>.im .an.v>*{height:54px;font-size:20px}
 .zs{flex:1;min-height:0;overflow:auto;container-type:size;display:grid;background:#fff;margin:8px -18px -18px;border:0;padding:0}.zs img{margin:auto;display:block;width:min(100cqw,calc(100cqh*var(--r)));height:auto;cursor:zoom-in}.zs.on img{width:calc(2.5*min(100cqw,calc(100cqh*var(--r))));cursor:zoom-out}
-.ed{display:grid;gap:10px}textarea.in{min-height:76px;resize:vertical}.op{display:grid;grid-template-columns:36px 1fr 84px;gap:8px;align-items:center}.op>b{color:#fff;font:var(--d);font-size:18px;border-radius:7px;display:grid;place-items:center;height:44px}.op .in{margin:0;padding:9px 11px}.op label{display:flex;gap:6px;align-items:center;min-height:44px}
+.ed{display:grid;gap:10px}textarea.in{min-height:76px;resize:vertical}.op{display:grid;grid-template-columns:36px 1fr 84px;gap:8px;align-items:center}.op>b{color:#fff;font:var(--d);font-size:18px;border-radius:7px;display:grid;place-items:center;height:44px}.op .in{margin:0;padding:9px 11px}.op.nm{grid-template-columns:36px 1fr}.op>.ink{background:var(--ink)}.ks{display:flex;flex-wrap:wrap;gap:8px}.ks .btn{width:auto;padding:9px 13px;min-height:44px}.ks [aria-pressed=false]{background:#fff;color:var(--ink)}.op label{display:flex;gap:6px;align-items:center;min-height:44px}
 .tl{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.tl .btn{width:auto;padding:9px 14px;min-height:44px}.tl input[type=file]{position:absolute;opacity:0;width:1px;height:1px}.tl label:focus-within{outline:3px solid var(--blue);outline-offset:2px}
 .fp{border:2px solid var(--ink);border-radius:9px;padding:12px}math-field{display:block;width:100%;font-size:24px;border:2px solid var(--ink);border-radius:9px;padding:6px 10px}body{--ML__static-fonts:true}
 @media(max-width:900px){body{display:flex;flex-direction:column}main{display:block;width:100%;padding:12px 20px 16px}header{order:1;width:100%;margin:0;padding-bottom:80px}main>section{display:none}body[data-v=P] #P,body[data-v=S] #S,body[data-v=C] #C{display:block}
@@ -84,10 +89,13 @@ const QS=[
  {k:'near',t:'Сколько секунд в неделе?',a:604800,s:40,e:'7 × 24 × 3600'},
  {k:'est',v:'glass',t:'Налейте $\\frac{3}{8}$ стакана',a:3/8,l:'$\\frac{3}{8}$',from:0,to:1,parts:4,s:30,e:'Это чуть меньше половины'},
  {k:'est',v:'line',t:'Где на шкале $\\sqrt{50}$?',a:Math.sqrt(50),l:'$\\sqrt{50}$',from:0,to:10,parts:10,s:25,e:'$7^2=49$, поэтому $\\sqrt{50}$ чуть больше 7'},
+ {k:'err',t:'В какой строке первая ошибка?',o:['Пусть $a=b\\ne 0$','$a^2=ab$','$a^2-b^2=ab-b^2$','$(a-b)(a+b)=b(a-b)$','$a+b=b$','$2b=b$, значит $2=1$'],a:4,s:60,e:'Обе части разделили на $a-b$, а это ноль'},
+ {k:'ctr',t:'«При любом натуральном $n$ число $n^2+n+41$ простое». Опровергните: назовите такое $n$',c:'не простое(n^2+n+41)',dom:'n',a:40,s:60,e:'При $n=40$ получается $40\\cdot 41+41=41^2$'},
+ {k:'hint',t:'Какое число задумано?',h:['Оно двузначное','Это точный квадрат','Сумма его цифр равна 9','Оно чётное'],a:36,s:40,e:'Квадраты с суммой цифр 9: 36 и 81. Чётное только 36'},
  {k:'poll',t:'Какую тему повторить?',o:['Проценты','Площади','Дроби','Степени'],s:20},
  {k:'one',t:'В комнате 23 человека. Какова вероятность, что у двоих совпал день рождения?',o:['6%','23%','51%','90%'],a:2,s:30,x2:1,e:'Из 23 человек можно составить 253 пары'}];
 const BOTS=['Давид','Лев','Мариам','Нарек','Соня','Тимур','Юля'];
-const exact=q=>['tf','one','num'].includes(q.k);
+const exact=q=>['tf','one','num','err','ctr','hint'].includes(q.k);
 
 /* Текст с формулами: $…$ рисует KaTeX, ошибочная формула остаётся текстом. \$ — знак доллара */
 const FX=/(\\\$|\$(?:\\.|[^$\\])+\$[.,;:!?)»]*)/, seen={};
@@ -104,7 +112,30 @@ function fit(el){const go=()=>{let min=1;for(const k of el.querySelectorAll('.ka
 /* Картинка видна целиком, пропорции свои, увеличение не больше двух раз */
 const im=g=>`<img src="${g.u}" alt="${esc(g.alt||'Картинка к вопросу')}" style="--r:${g.w/g.h};--m:${2*g.w}px" draggable="false">`;
 const pic=g=>`<div class="pic">${im(g)}</div>`;
-const pb=(Q,x)=>`<div class="pb ${x?(Q.img.w/Q.img.h>(Q.o.some(o=>!o.includes('$')&&o.length>12)?2.4:1.6)?'w':'h'):''}">${pic(Q.img)}${x}</div>`;
+const pb=(Q,x)=>`<div class="pb ${x?(!'err hint'.includes(Q.k)&&Q.img.w/Q.img.h>(Q.o.some(o=>!o.includes('$')&&o.length>12)?2.4:1.6)?'w':'h'):''}">${pic(Q.img)}${x}</div>`;
+
+/* Условие контрпримера: «не простое(n^2+n+41)», «n делится на 6 и n > 10» или числа через точку с запятой */
+const isPrime=x=>{if(!Number.isInteger(x)||x<2)return false;for(let d=2;d*d<=x;d++)if(x%d===0)return false;return true};
+const FN={'простое':isPrime,'составное':x=>Number.isInteger(x)&&x>3&&!isPrime(x),'квадрат':x=>x>=0&&Number.isInteger(Math.sqrt(x))};
+function cond(src){src=src.trim();if(!src)throw 0;const li=src.split(';').map(parseNum);if(li.every(x=>x!=null))return n=>li.includes(n);
+  const T=src.toLowerCase().replace(/,/g,'.').match(/делится на|[а-яё]+|n|\d+(?:\.\d+)?|<=|>=|!=|[-+*/^()=<>≤≥≠]|\S/g);let i=0;
+  const eat=(...x)=>x.includes(T[i])&&T[i++], need=x=>{if(!eat(x))throw 0};
+  const or=()=>{let a=and();while(eat('или')){const l=a,r=and();a=n=>l(n)||r(n)}return a};
+  const and=()=>{let a=not();while(eat('и')){const l=a,r=not();a=n=>l(n)&&r(n)}return a};
+  const not=()=>{if(eat('не')){const a=not();return n=>!a(n)}return cmp()};
+  const cmp=()=>{const l=sum(),o=eat('=','≠','!=','<','>','<=','>=','≤','≥','делится на');if(!o)return l;const r=sum();
+    return{'=':n=>l(n)===r(n),'≠':n=>l(n)!==r(n),'!=':n=>l(n)!==r(n),'<':n=>l(n)<r(n),'>':n=>l(n)>r(n),'<=':n=>l(n)<=r(n),'≤':n=>l(n)<=r(n),'>=':n=>l(n)>=r(n),'≥':n=>l(n)>=r(n),'делится на':n=>l(n)%r(n)===0}[o]};
+  const sum=()=>{let a=mul(),o;while(o=eat('+','-')){const l=a,r=mul();a=o==='+'?n=>l(n)+r(n):n=>l(n)-r(n)}return a};
+  const mul=()=>{let a=neg(),o;for(;;){o=eat('*','/');if(!o&&!(T[i]==='n'||T[i]==='('))return a;const l=a,r=neg();a=o==='/'?n=>l(n)/r(n):n=>l(n)*r(n)}};
+  const neg=()=>{if(eat('-')){const a=neg();return n=>-a(n)}return pow()};
+  const pow=()=>{const l=atom();if(!eat('^'))return l;const r=neg();return n=>l(n)**r(n)};
+  const atom=()=>{const t=T[i++];if(t==='n')return n=>n;if(t==='('){const a=or();need(')');return a}if(FN[t]){need('(');const a=sum();need(')');return n=>FN[t](a(n))}if(/^\d/.test(t||''))return()=>+t;throw 0};
+  const f=or();if(i<T.length||typeof f(1)!=='boolean')throw 0;return f}
+const compiled={}, fits=(c,v)=>(compiled[c]??=cond(c))(v);
+const found=(c,dom,max=5)=>{const f=cond(c),li=c.split(';').map(parseNum),out=[];if(li.every(x=>x!=null))return li;for(let n=1;n<=2000&&out.length<max;n++){if(f(n))out.push(n);if(dom==='z'&&f(-n)&&out.length<max)out.push(-n)}return out};
+const isOk=(q,v)=>q.k==='ctr'?fits(q.c,v):v===q.a;
+/* Подсказки открываются через равные промежутки. Цена ответа падает от 1000 на первой до 400 на последней */
+const step=(q,t)=>Math.min(q.h.length-1,Math.max(0,Math.floor(t/(q.s/q.h.length)))), price=(q,k)=>Math.round(1000-600*k/Math.max(1,q.h.length-1));
 
 /* Очки: docs/system/game/explanation.md */
 function speed(t,T){return t<=T/4?1000:Math.round(1000-500*(Math.min(t,T)-T/4)/(T*.75))}
@@ -114,7 +145,7 @@ function score(q,players,mode){ // players: [{ans:{v,t}|null,streak}] -> [{gain,
     if(q.k==='poll')return{gain:0,ok:null,streak:p.streak,base:0};
     if(!p.ans)return{gain:0,ok:false,streak:exact(q)?0:p.streak,base:0};
     let base=0,ok=null,streak=p.streak,bonus=0;
-    if(exact(q)){ok=p.ans.v===q.a;streak=ok?streak+1:0;base=ok?(mode==='speed'?speed(p.ans.t,q.s):1000):0;bonus=streak>=3?100:0}
+    if(exact(q)){ok=isOk(q,p.ans.v);streak=ok?streak+1:0;base=ok?q.k==='hint'?price(q,step(q,p.ans.t)):(mode==='speed'?speed(p.ans.t,q.s):1000):0;bonus=streak>=3?100:0}
     else if(q.k==='est')base=Math.max(0,Math.round(1000*(1-d(p)/((q.to-q.from)/4))));
     else base=d(p)===0?1000:miss.length<2?800:Math.round(800*(miss.length-1-miss.indexOf(d(p)))/(miss.length-1));
     if(q.x2)base*=2;
@@ -137,10 +168,12 @@ function join(){const n=G.name.trim();
 const online=()=>G.pl.filter(p=>!(p.me&&G.phOff));
 function ask(){stop();G.i++;G.phase='q';G.t0=performance.now();G.late=false;G.pending=null;G.draft=null;G.err='';G.zoom=false;
   G.pl.forEach(p=>{p.ans=null;p.res=null;p.prev=p.score}); const Q=q();
-  G.pl.filter(p=>!p.me).forEach(p=>{const t=2+Math.random()*Math.min(9,Q.s*.6-2);later(()=>answer(p,botValue(Q)),t*1000)});
+  G.pl.filter(p=>!p.me).forEach(p=>{const t=Q.k==='hint'?3+Math.random()*Q.s*.85:2+Math.random()*Math.min(9,Q.s*.6-2);later(()=>answer(p,botValue(Q,t)),t*1000)});
   later(close,Q.s*1000);draw()}
-function botValue(Q){const r=Math.random(),n=Q.o&&Q.o.length;
-  if(Q.k==='poll')return Math.floor(r*n); if(Q.k==='tf'||Q.k==='one')return r<.6?Q.a:Math.floor(Math.random()*n);
+function botValue(Q,t){const r=Math.random(),n=Q.o&&Q.o.length;
+  if(Q.k==='poll')return Math.floor(r*n); if(Q.k==='ctr'){const f=found(Q.c,Q.dom);return r<.6&&f.length?f[Math.floor(Math.random()*Math.min(3,f.length))]:1+Math.floor(Math.random()*12)}
+  if(Q.k==='hint')return r<.3+.2*step(Q,t)?Q.a:Q.a+9*(1+Math.floor(Math.random()*4));
+  if(Q.k==='tf'||Q.k==='one'||Q.k==='err')return r<.6?Q.a:Math.floor(Math.random()*n);
   if(Q.k==='num')return r<.55?Q.a:10; if(Q.k==='near')return Math.round(Q.a*(.4+Math.random()*1.3)/1000)*1000;
   return Math.min(Q.to,Math.max(Q.from,Q.a+(Math.random()-.5)*.5*(Q.to-Q.from)))}
 function answer(p,v){if(G.phase!=='q'||p.ans||!G.pl.includes(p))return; p.ans={v,t:(performance.now()-G.t0)/1000};
@@ -170,10 +203,14 @@ const ruler=(Q,v,o={})=>{const w=280,x=a=>10+(a-Q.from)/(Q.to-Q.from)*260;let s=
   if(o.ex)s+=`<path d="M${x(Q.a)} 10V52" stroke="var(--red)" stroke-width="4"/>`;
   if(o.knob||(v!=null&&!o.all))s+=`<circle class="knob" cx="${x(v==null?Q.from:v)}" cy="31" r="14" fill="var(--ink)" stroke="#fff" stroke-width="3"${o.ex?' opacity=".75"':''}/>`;
   return`<svg viewBox="-8 0 296 88" width="100%" role="img" aria-label="Шкала">${s}</svg>`};
-const opts=(Q,tag)=>`<div class="an mt ${Q.k==='tf'?'v':''}">${Q.o.map((o,i)=>{const c=Q.k==='tf'?(i?0:2):i;return`<${tag} class="a${c}" ${tag==='button'?`data-a="${i}"`:''}>${Q.k==='tf'?'':`<b>${L[i]}</b>`}<span class="o">${tx(o)}</span></${tag}>`}).join('')}</div>`;
+const lines=(Q,tag)=>`<div class="lns">${Q.o.map((o,i)=>`<${tag} ${tag==='button'?`data-a="${i}"`:''}><b>${i+1}</b><span class="o">${tx(o)}</span></${tag}>`).join('')}</div>`;
+const now=Q=>G.phase==='edit'?Q.h.length-1:step(Q,(performance.now()-G.t0)/1000);
+const clues=Q=>`<div class="cl"><ol>${Q.h.slice(0,now(Q)+1).map(h=>`<li><span>${tx(h)}</span></li>`).join('')}</ol><p class="pr">Сейчас ${price(Q,now(Q))*(Q.x2?2:1)} очков</p></div>`;
+const opts=(Q,tag)=>Q.k==='err'?lines(Q,tag):`<div class="an mt ${Q.k==='tf'?'v':''}">${Q.o.map((o,i)=>{const c=Q.k==='tf'?(i?0:2):i;return`<${tag} class="a${c}" ${tag==='button'?`data-a="${i}"`:''}>${Q.k==='tf'?'':`<b>${L[i]}</b>`}<span class="o">${tx(o)}</span></${tag}>`}).join('')}</div>`;
 const head=()=>`<div class="row"><span>${G.phase==='edit'?1:G.i+1} из ${QS.length}</span><span class="num" data-t></span></div>`;
-const val=(Q,v)=>v==null?'нет ответа':Q.k==='tf'?Q.o[v].toLowerCase():Q.o?tx(Q.o[v]):fmt(v);
-const right=Q=>tx(Q.l||(Q.o?Q.o[Q.a]:fmt(Q.a)));
+const val=(Q,v)=>v==null?'нет ответа':Q.k==='err'?`строка ${v+1}`:Q.k==='tf'?Q.o[v].toLowerCase():Q.o?tx(Q.o[v]):fmt(v);
+const right=Q=>Q.k==='err'?Q.a+1:tx(Q.l||(Q.o?Q.o[Q.a]:fmt(Q.a)));
+const rlab=Q=>Q.k==='err'?'Ошибка в строке':Q.k==='ctr'?'Подходит, например,':'Верный ответ';
 const nearest=n=>G.pl.filter(p=>p.ans).sort((a,b)=>Math.abs(a.ans.v-q().a)-Math.abs(b.ans.v-q().a)).slice(0,n);
 
 /* Экраны */
@@ -181,9 +218,15 @@ function screen(){const Q=q();
   if(G.phase==='new')return['','<div class="mida c"><p class="big">game.egor.am</p></div>'];
   if(G.phase==='lobby')return['ap',`<p class="big">game.egor.am/K7MA</p><p>Счёт с ловушками</p>${G.open?'':'<p>Вход закрыт</p>'}<div class="names mt">${G.pl.map(p=>`<span>${esc(p.name)}</span>`).join('')}</div>`];
   if(G.phase==='cancel')return['ap','<p class="big mida c">Игра отменена</p>'];
-  if((G.phase==='q'||G.phase==='edit')&&Q.img)return['lv wh',`<div class="row" style="align-items:flex-start"><div><span>${G.phase==='edit'?1:G.i+1} из ${QS.length}</span><p class="mid">${tx(Q.t)}</p></div><span class="num" data-t></span></div>`+pb(Q,Q.o?opts(Q,'div'):'')];
+  if((G.phase==='q'||G.phase==='edit')&&Q.img)return['lv wh',`<div class="row" style="align-items:flex-start"><div><span>${G.phase==='edit'?1:G.i+1} из ${QS.length}</span><p class="mid">${tx(Q.t)}</p></div><span class="num" data-t></span></div>`+pb(Q,Q.o?opts(Q,'div'):Q.h?clues(Q):'')];
+  if((G.phase==='q'||G.phase==='edit')&&(Q.k==='err'||Q.k==='hint'))return['lv',`<div class="row" style="align-items:flex-start"><div><span>${G.phase==='edit'?1:G.i+1} из ${QS.length}</span><p class="mid">${tx(Q.t)}</p></div><span class="num" data-t></span></div>`+(Q.o?opts(Q,'div'):clues(Q))];
   if(G.phase==='q'||G.phase==='edit')return['lv',head()+(Q.k==='est'?(Q.v==='glass'?`<div class="row" style="flex:1"><p class="big">${tx(Q.t)}</p><span style="height:33cqw;display:flex">${flask(Q,null,{fit:1})}</span></div>`:`<p class="big">${tx(Q.t)}</p><div class="mida">${ruler(Q,null)}</div>`):`<p class="big">${tx(Q.t)}</p>${Q.o?opts(Q,'div'):''}`)];
   if(G.phase==='review'){
+    if(Q.k==='err'){const n=Q.o.map((_,i)=>G.pl.filter(p=>p.ans&&p.ans.v===i).length);
+      return[Q.img?'wh':'ap',`<p class="mid">Ошибка в строке ${Q.a+1}</p><p>${tx(Q.e)}</p><div class="lns rv">${Q.o.map((o,i)=>`<div class="${i===Q.a?'bad':''}"><b>${i+1}</b><span class="o">${tx(o)}</span><span>${n[i]||''}</span></div>`).join('')}</div>`]}
+    if(Q.k==='ctr'){const by=new Map;G.pl.filter(p=>p.res.ok).forEach(p=>by.set(p.ans.v,[...(by.get(p.ans.v)||[]),p.name]));const li=[...by].sort((a,b)=>b[1].length-a[1].length).slice(0,5);
+      return['ap',`<p class="mid">${li.length?'Опровергли':'Подходит, например, '+right(Q)}</p><p>${tx(Q.e)}</p><div class="ct mida">${li.map(([v,n])=>`<b>${fmt(v)}</b><span>${n.slice(0,6).map(esc).join(', ')}${n.length>6?` и ещё ${n.length-6}`:''}</span>`).join('')}</div>`]}
+    if(Q.k==='hint')return['ap',`<div class="row"><div><p class="num">${right(Q)}</p><p>${tx(Q.e)}</p></div></div><div class="ct h mida">${Q.h.map((h,i)=>{const n=G.pl.filter(p=>p.res.ok&&step(Q,p.ans.t)===i).map(p=>esc(p.name));return`<b>${price(Q,i)*(Q.x2?2:1)}</b><span>${tx(h)}</span><i>${n.slice(0,3).join(', ')}${n.length>3?` и ещё ${n.length-3}`:''}</i>`}).join('')}</div>`];
     if(Q.o){const n=Q.o.map((_,i)=>G.pl.filter(p=>p.ans&&p.ans.v===i).length),m=Math.max(1,...n);
       return[Q.img?'wh':'ap',`<p class="mid">${Q.k==='poll'?tx(Q.t):(Q.k==='tf'?'':L[Q.a]+': ')+right(Q)}</p><p>${tx(Q.e)}</p>${Q.img?`<div class="pb h">${pic(Q.img)}<div class="bars">`:'<div class="mt">'}${Q.o.map((o,i)=>`<div class="bar ${Q.k!=='poll'&&i!==Q.a?'dim':''}"><b>${Q.k==='tf'?o:L[i]}</b><i class="a${Q.k==='tf'?(i?0:2):i}" style="width:${n[i]/m*100}%"></i><span>${n[i]}</span></div>`).join('')}</div>${Q.img?'</div>':''}`]}
     if(Q.k==='num'&&Q.img)return['wh',`<p class="mid">${right(Q)}</p><p>${tx(Q.e)}</p>${pb(Q,'')}`];
@@ -201,7 +244,7 @@ const msg=(a,b)=>`<div class="mida"><p class="big">${a}</p>${b?`<p>${b}</p>`:''}
 const shot=Q=>Q.img?`<button class="pic" data-do="zoom" aria-label="Увеличить картинку">${im(Q.img)}</button>`:'';
 function phone(){const p=me(),Q=q();
   if(G.zoom&&Q&&Q.img&&(G.phase==='edit'||(G.phase==='q'&&p&&!p.ans)))return['lv wh',head()+`<button class="lk" style="align-self:flex-start" data-do="unzoom">Закрыть</button><button class="zs" data-do="z2" aria-label="Приблизить">${im(Q.img)}</button>`];
-  if(G.phase==='edit')return['lv'+(Q.img?' im wh':''),head()+`<p class="q">${tx(Q.t)}</p>${shot(Q)}`+(Q.o?opts(Q,'div'):'<div class="mida"><span class="in">Число</span></div><span class="btn c">Ответить</span>')];
+  if(G.phase==='edit')return['lv'+(Q.img?' im wh':''),head()+`<p class="q">${tx(Q.t)}</p>${shot(Q)}`+(Q.o?opts(Q,'div'):(Q.h?clues(Q):'')+'<div class="mida"><span class="in">Число</span></div><span class="btn c">Ответить</span>')];
   const pl=p&&`<p class="mid">${place(p)}-е место</p>`;
   if(G.removed)return['',msg('Вас удалили из игры')];
   if(G.phase==='new')return['',msg('Ждём ведущего','Создайте игру на пульте')];
@@ -217,7 +260,7 @@ function phone(){const p=me(),Q=q();
     if(G.pending!=null)return['lv',head()+t+`<div class="mida">${off}</div>`];
     if(Q.o)return['lv',head()+t+shot(Q)+(Q.k==='poll'?'<p>Без очков</p>':'')+off+opts(Q,'button')];
     if(Q.k==='est')return['lv',head()+t+off+`<div class="mida"><div class="drag ${Q.v==='line'?'sl':''}" style="${Q.v==='glass'?'width:150px':''}" tabindex="0" role="slider" aria-label="Отметка" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${G.draft==null?0:Math.round((G.draft-Q.from)/(Q.to-Q.from)*100)}">${Q.v==='glass'?flask(Q,G.draft,{knob:1}):ruler(Q,G.draft,{knob:1})}</div></div><button class="btn" data-do="est" ${G.draft==null?'disabled':''}>Ответить</button>`];
-    return['lv',head()+t+shot(Q)+off+`<div class="mida"><input id="nu" class="in ${G.err?'e':''}" inputmode="decimal" placeholder="Число" aria-label="Ответ" autocomplete="off" value="${esc(G.draft||'')}">${G.err?`<p class="err" role="alert">${G.err}</p>`:''}${Q.k==='near'?'<p>Чем ближе, тем больше очков. Скорость не важна.</p>':''}</div><button class="btn" data-do="num">Ответить</button>`]}
+    return['lv',head()+t+shot(Q)+(Q.h?clues(Q):'')+off+`<div class="mida"><input id="nu" class="in ${G.err?'e':''}" inputmode="decimal" placeholder="Число" aria-label="Ответ" autocomplete="off" value="${esc(G.draft||'')}">${G.err?`<p class="err" role="alert">${G.err}</p>`:''}${Q.k==='near'?'<p>Чем ближе, тем больше очков. Скорость не важна.</p>':''}</div><button class="btn" data-do="num">Ответить</button>`]}
   if(G.phase==='review'||G.phase==='table'){
     if(G.hostOff)return['ap',msg('Ждём ведущего','Связь с ведущим пропала')+pl];
     if(G.phase==='table'){const a=G.pl.filter(x=>x.score>p.score).sort((x,y)=>x.score-y.score)[0];return['',`<div class="mida"><p class="big">${place(p)}-е место</p><p class="num">${fmt(p.score)}</p>${a?`<p>Впереди ${esc(a.name)}, ${fmt(a.score)} ${pts(a.score)}</p>`:''}</div>`]}
@@ -227,13 +270,13 @@ function phone(){const p=me(),Q=q();
     if(Q.k==='est')return['ap',`<p class="num">+${r.gain}</p><div class="mida c">${Q.v==='glass'?flask(Q,p.ans.v,{ex:1}):ruler(Q,p.ans.v,{ex:1})}</div>`+pl];
     if(Q.k==='near')return['ap',`<div class="mida"><p class="num">+${r.gain}</p><p>Верный ответ</p><p class="big">${right(Q)}</p></div>`+pl];
     if(r.ok)return['ap',`<div class="mida"><p class="big">Верно</p><p class="num">+${r.gain}</p>${r.gain>r.base?`<p>${r.base} и ещё 100 за ${r.streak} верных подряд</p>`:''}<p>${r.only?'Верный ответ только у вас':r.fast+'-е место по скорости'}</p></div>`+pl];
-    return['',`<div class="mida"><p class="big">Неверно</p><p>Верный ответ</p><p class="num">${right(Q)}</p><p>${tx(Q.e)}</p></div>`+pl]}
+    return['',`<div class="mida"><p class="big">Неверно</p><p>${rlab(Q)}</p><p class="num">${right(Q)}</p><p>${tx(Q.e)}</p></div>`+pl]}
   const n=p.right+p.bad.length;
-  return['',`<p class="big">${place(p)}-е место</p><p class="num">${fmt(p.score)}</p>${G.early?`<p>Игра завершена досрочно. Вопрос ${G.early} не засчитан.</p>`:''}${n?`<p>Верно ${p.right} из ${n}</p>`:''}${p.bad.length?`<p class="mid" style="margin-top:14px">Ошибки</p>${p.bad.map(b=>`<p><b>${tx(QS[b.i].t)}</b><br>Ответ: ${val(QS[b.i],QS[b.i].a)}. ${b.v==null?'Вы не ответили':'Вы: '+val(QS[b.i],b.v)}</p>`).join('')}`:''}`]}
+  return['',`<p class="big">${place(p)}-е место</p><p class="num">${fmt(p.score)}</p>${G.early?`<p>Игра завершена досрочно. Вопрос ${G.early} не засчитан.</p>`:''}${n?`<p>Верно ${p.right} из ${n}</p>`:''}${p.bad.length?`<p class="mid" style="margin-top:14px">Ошибки</p>${p.bad.map(b=>`<p><b>${tx(QS[b.i].t)}</b><br>${QS[b.i].k==='ctr'?'Подходит':'Ответ'}: ${val(QS[b.i],QS[b.i].a)}. ${b.v==null?'Вы не ответили':'Вы: '+val(QS[b.i],b.v)}</p>`).join('')}`:''}`]}
 const pts=n=>{const a=n%100,b=n%10;return a>10&&a<15?'очков':b===1?'очко':b>1&&b<5?'очка':'очков'};
 /* Ответ участника на пульте: сам ответ и сразу верно или неверно. У «Ближе всех», прикидки и опроса верного ответа нет, есть только значение */
-const given=(p,Q)=>{if(!p.ans)return'';const v=p.ans.v,x=Q.o?`<span class="chip a${Q.k==='tf'?(v?0:2):v}">${Q.k==='tf'?Q.o[v]:L[v]}</span>`:fmt(Q.k==='est'?Math.round(v*100)/100:v);
-  return x+(exact(Q)?v===Q.a?'<span class="ok" role="img" aria-label="верно">✓</span>':'<span class="no" role="img" aria-label="неверно">✕</span>':'')};
+const given=(p,Q)=>{if(!p.ans)return'';const v=p.ans.v,x=Q.k==='err'?`<span class="chip ink">${v+1}</span>`:Q.o?`<span class="chip a${Q.k==='tf'?(v?0:2):v}">${Q.k==='tf'?Q.o[v]:L[v]}</span>`:fmt(Q.k==='est'?Math.round(v*100)/100:v);
+  return x+(exact(Q)?isOk(Q,v)?'<span class="ok" role="img" aria-label="верно">✓</span>':'<span class="no" role="img" aria-label="неверно">✕</span>':'')};
 const list=(f,o='')=>`<ul class="pl ${o}">${G.pl.map((p,i)=>`<li><span>${esc(p.name)}</span><span>${p.me&&G.phOff?'нет связи ':''}${f(p,i)}</span></li>`).join('')}</ul>`;
 function panel(){const Q=q(),del=(p,i)=>`<button class="lk" data-del="${i}" aria-label="Удалить: ${esc(p.name)}">Удалить</button>`;
   if(G.hostOff)return msg('Нет связи','Проверьте интернет. Игра сохранена.');
@@ -241,26 +284,42 @@ function panel(){const Q=q(),del=(p,i)=>`<button class="lk" data-del="${i}" aria
   if(G.phase==='edit')return G.edHtml;
   if(G.phase==='lobby'){const few=online().length<2;return`<p class="mid">${G.pl.length} из 30</p>${list(del)}<div class="btns"><button class="btn" data-do="ask" ${few?'disabled':''}>Начать</button><button class="btn o" data-do="door">${G.open?'Закрыть вход':'Открыть вход'}</button><button class="btn x" data-do="cancel">Отменить игру</button></div>${few?`<p>Нужны два участника</p>`:''}`}
   const end='<button class="btn x" data-do="finish">Завершить игру</button>',go='<button class="btn" data-do="next">Дальше</button>';
-  if(G.phase==='q')return`<div class="row"><span>${G.i+1} из ${QS.length}</span><span class="mid" data-t></span></div>${Q.k==='poll'?'':`<p>Верный ответ <b>${Q.k==='one'?L[Q.a]+': ':''}${Q.k==='tf'?`«${right(Q)}»`:right(Q)}</b></p>`}${list(p=>given(p,Q))}<div class="btns"><button class="btn" data-do="close">Закрыть приём</button>${end}</div>`;
-  if(G.phase==='review')return`<p class="mid">${exact(Q)?`Верно ${G.pl.filter(p=>p.res&&p.res.ok).length} из ${G.pl.length}`:Q.k==='poll'?'Опрос':'Верный ответ '+right(Q)}</p>${list(p=>!p.res||!p.ans?'–':given(p,Q)+(exact(Q)||Q.k==='poll'?'':` &nbsp;<b>+${p.res.gain}</b>`))}<div class="btns">${go}${end}</div>`;
+  if(G.phase==='q')return`<div class="row"><span>${G.i+1} из ${QS.length}</span><span class="mid" data-t></span></div>${Q.k==='poll'?'':`<p>${rlab(Q)} <b>${Q.k==='one'?L[Q.a]+': ':''}${Q.k==='tf'?`«${right(Q)}»`:right(Q)}</b></p>`}${list(p=>given(p,Q))}<div class="btns"><button class="btn" data-do="close">Закрыть приём</button>${end}</div>`;
+  if(G.phase==='review')return`<p class="mid">${exact(Q)?`Верно ${G.pl.filter(p=>p.res&&p.res.ok).length} из ${G.pl.length}`:Q.k==='poll'?'Опрос':rlab(Q)+' '+right(Q)}</p>${list(p=>!p.res||!p.ans?'–':given(p,Q)+(exact(Q)||Q.k==='poll'?'':` &nbsp;<b>+${p.res.gain}</b>`))}<div class="btns">${go}${end}</div>`;
   if(G.phase==='table'){const n=QS[G.i+1];return`<p class="mid">Следующий вопрос</p><p>${tx(n.t)}</p><p class="s">${n.s} с${n.x2?', очки вдвое':''}</p><div class="btns">${go}${end}</div>`}
   if(G.phase==='cancel')return`<p class="mid">Игра отменена</p><div class="btns"><button class="btn" data-do="again">Запустить ещё раз</button></div>`;
   return`<p class="mid">Итоги</p>${G.log.length?`<p>Доля верных ответов</p><ul class="pl one">${[...G.log].sort((a,b)=>a.ok-b.ok).map(l=>`<li><span>${tx(QS[l.i].t)}</span><span>${Math.round(l.ok*100)}%</span></li>`).join('')}</ul>`:''}<div class="btns"><button class="btn" data-do="again">Запустить ещё раз</button></div>`}
 
 /* Редактор своего вопроса. Общий экран и телефон показывают его так, как увидят участники */
-const edQ=()=>{const e=G.ed;return{k:e.k,own:1,t:e.t||'Текст вопроса',img:e.img,s:30,e:e.e,...(e.k==='one'?{o:e.o.filter(x=>x.trim()).length>1?e.o.filter(x=>x.trim()):['Вариант','Вариант'],a:e.o.slice(0,e.a).filter(x=>x.trim()).length}:{a:parseNum(e.n)})}};
-function edit(){const old=QS[0].own&&QS[0].src;G.ed=old?structuredClone(old):{k:'one',t:'',o:['','','',''],a:0,n:'',e:'',img:null};G.phase='edit';G.fld='et';build()}
+const KS={one:'Один вариант',num:'Число',err:'Где ошибка',ctr:'Контрпример',hint:'Подсказки'};
+const full=a=>a.filter(x=>x.trim());
+const edQ=()=>{const e=G.ed,Q={k:e.k,own:1,t:e.t||'Текст вопроса',img:e.img,s:e.k==='hint'?40:e.k==='err'||e.k==='ctr'?60:30,e:e.e},pick=(a,d)=>({o:full(a).length>1?full(a):d,a:full(a.slice(0,e.a)).length});
+  if(e.k==='one')return{...Q,...pick(e.o,['Вариант','Вариант'])};if(e.k==='err')return{...Q,...pick(e.r,['Первая строка','Вторая строка'])};
+  if(e.k==='ctr'){let a=null;try{a=found(e.c,e.dom)[0]}catch{}return{...Q,c:e.c,dom:e.dom,a}}
+  return{...Q,a:parseNum(e.n),...(e.k==='hint'?{h:full(e.h).length?full(e.h):['Первая подсказка']}:{})}};
+function edit(){const old=QS[0].own&&QS[0].src;G.ed=old?structuredClone(old):{k:'one',t:'',o:['','','',''],r:['','','','','',''],h:['','','','',''],c:'',dom:'n',a:0,n:'',e:'',img:null};G.phase='edit';G.fld='et';build()}
+/* Под условием сразу видно, какие числа подойдут */
+function sample(){const e=G.ed;if(!e.c.trim())return'Например: не простое(n^2+n+41). Или числа через точку с запятой';try{const f=found(e.c,e.dom,6);return f.length?'Подходят '+f.slice(0,5).map(fmt).join('; ')+(f.length>5?' и другие':''):'До 2000 ничего не подошло'}catch{return'Условие не читается. Например: не простое(n^2+n+41)'}}
 function build(){const e=G.ed,ar=(id,v,l)=>`<textarea class="in" id="${id}" aria-label="${l}">${esc(v)}</textarea>`;
-  G.edHtml=`<div class="ed"><p class="mid">Свой вопрос</p>${ar('et',e.t,'Вопрос')}
+  const rows=(a,id,l,mark,cls)=>a.map((o,i)=>`<div class="op ${mark?'':'nm'}"><b class="${cls?'a'+i:'ink'}">${cls?L[i]:i+1}</b><input class="in" id="${id}${i}" aria-label="${l} ${cls?L[i]:i+1}" autocomplete="off" value="${esc(o)}">${mark?`<label><input type="radio" name="er" value="${i}" ${e.a===i?'checked':''}>${mark}</label>`:''}</div>`).join('');
+  const num=`<input class="in" id="en" inputmode="decimal" aria-label="Верный ответ" placeholder="Верный ответ" value="${esc(e.n)}">`;
+  const body={one:()=>rows(e.o,'eo','Вариант','верный',1),num:()=>num,err:()=>rows(e.r,'el','Строка','ошибка'),hint:()=>rows(e.h,'eh','Подсказка','')+num,
+    ctr:()=>`<div class="seg"><button class="btn" data-dom="n" aria-pressed="${e.dom==='n'}">Натуральные</button><button class="btn" data-dom="z" aria-pressed="${e.dom==='z'}">Целые</button></div><label>Число n подходит, если<input class="in" id="ec" autocomplete="off" value="${esc(e.c)}"></label><p class="s" id="es">${esc(sample())}</p>`}[e.k]();
+  G.edHtml=`<div class="ed"><p class="mid">Свой вопрос</p><div class="ks">${Object.entries(KS).map(([k,n])=>`<button class="btn" data-k="${k}" aria-pressed="${e.k===k}">${n}</button>`).join('')}</div>${ar('et',e.t,'Вопрос')}
   <div class="tl"><button class="btn o" data-do="fx">Формула</button><label class="btn o">${e.img?'Заменить картинку':'Картинка'}<input type="file" id="ef" accept="image/png,image/jpeg,image/webp"></label>${e.img?'<button class="lk" data-do="noimg">Убрать картинку</button>':'<span class="s">или вставьте её из буфера</span>'}</div>
   ${G.imgErr?`<p class="err" role="alert">${G.imgErr}</p>`:e.img&&Math.max(e.img.w,e.img.h)<600?'<p class="err">Картинка мелкая, на общем экране будет нечёткой</p>':''}
   <div class="fp" id="fp" hidden><math-field id="mf" aria-label="Формула"></math-field><div class="btns"><button class="btn" data-do="fxok">Вставить</button><button class="btn o" data-do="fxno">Отмена</button></div></div>
-  <div class="seg"><button class="btn" data-k="one" aria-pressed="${e.k==='one'}">Один вариант</button><button class="btn" data-k="num" aria-pressed="${e.k==='num'}">Число</button></div>
-  ${e.k==='one'?e.o.map((o,i)=>`<div class="op"><b class="a${i}">${L[i]}</b><input class="in" id="eo${i}" aria-label="Вариант ${L[i]}" autocomplete="off" value="${esc(o)}"><label><input type="radio" name="er" value="${i}" ${e.a===i?'checked':''}>верный</label></div>`).join(''):`<input class="in" id="en" inputmode="decimal" aria-label="Верный ответ" placeholder="Верный ответ" value="${esc(e.n)}">`}
+  ${body}
   <label>Пояснение после ответа<input class="in" id="ee" autocomplete="off" value="${esc(e.e)}"></label><p class="err" id="er" role="alert"></p>
   <div class="btns"><button class="btn" data-do="save">Сохранить</button><button class="btn o" data-do="unedit">Отмена</button></div></div>`;draw()}
-function save(){const e=G.ed,bad=[e.t,...(e.k==='one'?e.o:[]),e.e].flatMap(badTex),err=!e.t.trim()?'Напишите вопрос':bad.length?'Исправьте формулу '+bad[0]:e.k==='one'&&e.o.filter(x=>x.trim()).length<2?'Нужны хотя бы два варианта':e.k==='one'&&!e.o[e.a].trim()?'Отметьте верный вариант':e.k==='num'&&parseNum(e.n)==null?'Введите число, например 12,5 или 1/2':'';
-  if(err){$('#er').textContent=err;return}
+function check(e){const bad=[e.t,...({one:e.o,err:e.r,hint:e.h}[e.k]||[]),e.e].flatMap(badTex);
+  if(!e.t.trim())return'Напишите вопрос';if(bad.length)return'Исправьте формулу '+bad[0];
+  if(e.k==='one')return full(e.o).length<2?'Нужны хотя бы два варианта':!e.o[e.a].trim()?'Отметьте верный вариант':'';
+  if(e.k==='err')return full(e.r).length<2?'Нужны хотя бы две строки':!e.r[e.a].trim()?'Отметьте строку с ошибкой':'';
+  if(e.k==='ctr')try{return found(e.c,e.dom).length?'':'До 2000 ничего не подошло'}catch{return'Исправьте условие'}
+  if(e.k==='hint'&&full(e.h).length<2)return'Нужны хотя бы две подсказки';
+  return parseNum(e.n)==null?'Введите число, например 12,5 или 1/2':''}
+function save(){const e=G.ed,err=check(e);if(err){$('#er').textContent=err;return}
   const Q={...edQ(),src:e};if(QS[0].own)QS[0]=Q;else QS.unshift(Q);G.phase='new';draw()}
 function takeImg(f){if(!f||G.phase!=='edit')return;const no=()=>{G.imgErr='Подходят PNG, JPG и WebP до 10 МБ';build()};
   if(!/^image\/(png|jpeg|webp)$/.test(f.type)||f.size>1e7)return no();
@@ -273,7 +332,7 @@ async function fx(){const f=$('#'+G.fld)||$('#et'),v=f.value,c=f.selectionStart?
   if(!window.MathfieldElement){$('#er').textContent='Окно формул не загрузилось. Формулу можно набрать текстом: $\\frac{1}{2}$';$('#fp').hidden=true;return}
   MathfieldElement.soundsDirectory=null;const m=$('#mf');m.value=cur;m.focus()}
 function fxok(){const x=$('#mf').value.trim(),f=$('#'+G.fld);$('#fp').hidden=true;if(x&&f){const[a,b]=G.cut,t='$'+x+'$';f.value=f.value.slice(0,a)+t+f.value.slice(b);f.focus();f.setSelectionRange(a+t.length,a+t.length);edIn(f)}}
-function edIn(t){const e=G.ed;if(!e)return;if(t.id==='et')e.t=t.value;else if(t.id==='ee')e.e=t.value;else if(t.id==='en')e.n=t.value;else if(/^eo\d$/.test(t.id))e.o[+t.id[2]]=t.value;else if(t.name==='er')e.a=+t.value;else return;$('#er').textContent='';draw()}
+function edIn(t){const e=G.ed;if(!e)return;if(t.id==='et')e.t=t.value;else if(t.id==='ee')e.e=t.value;else if(t.id==='en')e.n=t.value;else if(/^e[olh]\d$/.test(t.id))e[{o:'o',l:'r',h:'h'}[t.id[1]]][+t.id[2]]=t.value;else if(t.id==='ec'){e.c=t.value;$('#es').textContent=sample()}else if(t.name==='er')e.a=+t.value;else return;$('#er').textContent='';draw()}
 
 /* Перерисовываем экран, только если он изменился: ввод и перетаскивание не сбиваются */
 const last={};
@@ -283,21 +342,21 @@ const eS=$('.scr>div'),eP=$('.ph>div'),eC=$('.pc');eS.dataset.k='s';eP.dataset.k
 function draw(){let a=screen();put(eS,...a);a=phone();put(eP,...a);put(eC,'pc',panel());
   $('#offP').setAttribute('aria-pressed',G.phOff);$('#offP').textContent=G.phOff?'Подключить телефон':'Отключить телефон';
   $('#offH').setAttribute('aria-pressed',G.hostOff);$('#offH').textContent=G.hostOff?'Подключить ведущего':'Отключить ведущего';tick()}
-function tick(){if(G&&G.phase==='edit'){document.querySelectorAll('[data-t]').forEach(e=>e.textContent=30);for(const e of[eS,eP])e.style.setProperty('--t','100%')}
-  if(!G||G.phase!=='q')return;const t=left();document.querySelectorAll('[data-t]').forEach(e=>e.textContent=Math.ceil(t));
+function tick(){if(G&&G.phase==='edit'){document.querySelectorAll('[data-t]').forEach(e=>e.textContent=q().s);for(const e of[eS,eP])e.style.setProperty('--t','100%')}
+  if(!G||G.phase!=='q')return;const t=left();if(q().h&&now(q())!==G.hs){G.hs=now(q());draw();return}document.querySelectorAll('[data-t]').forEach(e=>e.textContent=Math.ceil(t));
   for(const e of[eS,eP])e.style.setProperty('--t',t/q().s*100+'%')}
 setInterval(tick,100);
 
 const DO={edit,fx,fxok,save,fxno(){$('#fp').hidden=true},noimg(){G.ed.img=null;build()},unedit(){G.phase='new';draw()},zoom(){G.zoom=true;draw()},unzoom(){G.zoom=false;draw()},z2(){$('.zs').classList.toggle('on')},create,join,next,finish,close,ask:()=>{if(G.phase==='lobby')ask()},door(){G.open=!G.open;draw()},cancel(){stop();G.phase='cancel';draw()},
   again(){const n=me()?.name||G.name,m=G.mode;fresh();G.name=n;G.mode=m;draw()},est(){if(G.draft!=null)send(G.draft)},
-  num(){const v=parseNum($('#nu').value);G.draft=$('#nu').value;if(v==null){G.err='Введите число, например 12,5 или 1/2';draw()}else{G.err='';send(v)}}};
+  num(){const v=parseNum($('#nu').value);G.draft=$('#nu').value;const Q=q(),bad=v==null?'Введите число, например 12,5 или 1/2':Q.k!=='ctr'?'':!Number.isInteger(v)||Q.dom!=='z'&&v<1?`Введите ${Q.dom==='z'?'целое':'натуральное'} число`:Math.abs(v)>1e6?'Введите число до 1 000 000':'';if(bad){G.err=bad;draw()}else{G.err='';send(v)}}};
 document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.disabled)return;const d=b.dataset;
-  if(d.do)DO[d.do]();else if(d.a)send(+d.a);else if(d.k){G.ed.k=d.k;build()}else if(d.m){G.mode=d.m;draw()}
+  if(d.do)DO[d.do]();else if(d.a)send(+d.a);else if(d.k){G.ed.k=d.k;G.ed.a=0;build()}else if(d.dom){G.ed.dom=d.dom;build()}else if(d.m){G.mode=d.m;draw()}
   else if(d.del){const p=G.pl[+d.del];G.pl.splice(+d.del,1);if(p.me)G.removed=true;draw()}
   else if(d.v){document.body.dataset.v=d.v;tabs()}});
 document.addEventListener('input',e=>{if(e.target.id==='nm')G.name=e.target.value;if(e.target.id==='nu')G.draft=e.target.value;edIn(e.target)});
 document.addEventListener('change',e=>{if(e.target.id==='ef')takeImg(e.target.files[0])});
-document.addEventListener('focusin',e=>{if(/^(et|ee|eo\d)$/.test(e.target.id))G.fld=e.target.id});
+document.addEventListener('focusin',e=>{if(/^(et|ee|e[olh]\d)$/.test(e.target.id))G.fld=e.target.id});
 document.addEventListener('paste',e=>{const f=[...e.clipboardData.files].find(f=>f.type.startsWith('image/'));if(f&&G.phase==='edit'){e.preventDefault();takeImg(f)}});
 for(const t of['dragover','drop'])document.addEventListener(t,e=>{if(G.phase==='edit'&&e.dataTransfer.types.includes('Files')){e.preventDefault();if(t==='drop')takeImg(e.dataTransfer.files[0])}});
 const refit=()=>[eS,eP,eC].forEach(fit);addEventListener('resize',refit);document.fonts.addEventListener('loadingdone',refit);
