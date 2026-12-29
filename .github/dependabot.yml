@@ -1,0 +1,51 @@
+# Dependabot: раз в неделю один общий PR с обновлениями pip, раз в месяц — один PR с
+# обновлениями GitHub Actions. Действует только из ветки main.
+#
+# requirements.txt закреплён по версиям (==), поэтому без Dependabot пакеты не обновлялись бы
+# совсем. Образ на VPS собирается на Python 3.12 (Dockerfile, CI) — Dependabot версию Python
+# не знает, но все текущие выпуски пакетов под 3.12 ставятся, ignore пока не нужен.
+#
+# Сами алерты об уязвимостях (Dependabot alerts / security updates) включаются в настройках
+# репозитория: Settings → Code security → Dependabot alerts и Dependabot security updates.
+
+version: 2
+updates:
+  - package-ecosystem: pip
+    directory: /  # requirements.txt в корне — единственный манифест Python в репозитории
+    schedule:
+      interval: weekly
+      day: monday
+      time: '06:00'
+      timezone: Europe/Moscow
+    commit-message:
+      prefix: chore(deps)  # двоеточие Dependabot ставит сам
+    groups:
+      # Все обновления версий — одним PR, а не по PR на пакет
+      pip:
+        applies-to: version-updates
+        patterns: ['*']
+      # Исправления уязвимостей — тоже одним PR (без applies-to группа действует только
+      # на version updates)
+      pip-security:
+        applies-to: security-updates
+        patterns: ['*']
+    ignore:
+      # Django: только исправления внутри 5.2 LTS. Переход на 6.x — отдельной задачей
+      # (совместимость кода, миграции), а не автоматическим PR.
+      - dependency-name: django
+        update-types: ['version-update:semver-major']
+      # PyMuPDF 2.x — смена API; раньше в requirements стояло <2
+      - dependency-name: pymupdf
+        versions: ['>=2']
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+      time: '06:00'
+      timezone: Europe/Moscow
+    commit-message:
+      prefix: ci(deps)
+    groups:
+      actions:
+        patterns: ['*']

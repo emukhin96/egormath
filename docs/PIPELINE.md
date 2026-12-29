@@ -2,9 +2,10 @@
 
 Как сейчас работает проект: разработка идёт локально, изменения уезжают в
 GitHub (`git@github.com:emukhin96/egormath.git`) через ветки и pull request'ы.
-После merge в `main` прод обновляют вручную по SSH:
-`/home/c/cs13661/egormath/deploy/deploy.sh`
-(инструкция — [deploy/DEPLOY.md](../deploy/DEPLOY.md)).
+После merge в `main` прод (VPS, Docker) обновляют вручную по SSH:
+`/opt/egormath/deploy/vps/deploy.sh` (инструкция — [deploy/VPS.md](../deploy/VPS.md)).
+Старый деплой на Timeweb (`deploy/deploy.sh`, [deploy/DEPLOY.md](../deploy/DEPLOY.md))
+устарел: там Python 3.10, а зависимости требуют 3.11+.
 
 Короткая версия для AI-агентов (команды, конвенции, чеклист) — в
 [AGENTS.md](../AGENTS.md) в корне репозитория.
@@ -14,7 +15,7 @@ GitHub (`git@github.com:emukhin96/egormath.git`) через ветки и pull r
 Первый запуск:
 
 ```bash
-python3.12 -m venv venv   # подойдёт и 3.10–3.13
+python3.12 -m venv venv   # подойдёт и 3.11–3.13 (Pillow 13 требует 3.11+)
 ./venv/bin/pip install -r requirements.txt
 cd public_html
 ../venv/bin/python manage.py migrate
@@ -563,14 +564,19 @@ tools/pr.sh comment <id> "Текст"        # ответ на общий ком
 
 `.github/workflows/ci.yml` на каждый push и pull request:
 
-1. Python 3.12 (как в CI и Docker-образе; код совместим с 3.10–3.13), `pip install -r requirements.txt`
+1. Python 3.12 (как в CI и Docker-образе; код совместим с 3.11–3.13), `pip install -r requirements.txt` — версии закреплены, обновляет их Dependabot
 2. `node --test tools/test_canvas.js`
 3. `make build-css` (скачивает Tailwind CLI, собирает `app.css`) — заодно
   проверка, что `input.css` компилируется
 4. `manage.py test`
 
-CI не деплоит: на Timeweb входящий SSH из GitHub Actions режется.
-После merge в `main` запустите на сервере `deploy/deploy.sh`.
+`.github/workflows/deps-audit.yml` — pip-audit по `requirements.txt` (база OSV, включая
+транзитивные пакеты): на PR и push в `main` при изменении зависимостей и раз в неделю по
+расписанию. Падает только на новых уязвимостях; разобранные перечислены с причиной в
+`.github/pip-audit-known.txt`. Обновления версий приносит Dependabot (`.github/dependabot.yml`)
+одним PR в неделю.
+
+CI не деплоит. После merge в `main` запустите на VPS `deploy/vps/deploy.sh`.
 
 ## 7. Автоматизация pipeline (кандидаты на будущее)
 

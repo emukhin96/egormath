@@ -39,7 +39,7 @@ make check       # сборка CSS + тесты
 ## Локальный запуск
 
 ```bash
-python3.12 -m venv venv   # подойдёт и 3.10–3.13
+python3.12 -m venv venv   # подойдёт и 3.11–3.13 (Pillow 13 требует 3.11+)
 ./venv/bin/pip install -r requirements.txt
 cd public_html
 ../venv/bin/python manage.py migrate

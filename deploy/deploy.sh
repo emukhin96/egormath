@@ -35,6 +35,15 @@ trap 'rm -f "$LOCK_FILE"' EXIT
 cd "$SITE_DIR" || { log "ERROR: no $SITE_DIR"; exit 1; }
 
 log "===== Deploy start ====="
+
+# requirements.txt закреплён под Python 3.11+ (Pillow 13), а venv на Timeweb — 3.10.
+# Останавливаемся до git pull, чтобы не обновить код без зависимостей. Прод — VPS:
+# deploy/vps/deploy.sh (deploy/VPS.md).
+if ! "$VENV_DIR/bin/python" -c 'import sys; sys.exit(sys.version_info < (3, 11))' 2>/dev/null; then
+    log "ERROR: в $VENV_DIR нужен Python 3.11+ ($("$VENV_DIR/bin/python" --version 2>&1)). Этот деплой устарел, прод обновляется через deploy/vps/deploy.sh"
+    exit 1
+fi
+
 git fetch origin "$BRANCH" 2>&1 | tee -a "$LOG_FILE"
 
 LOCAL=$(git rev-parse HEAD)
