@@ -195,7 +195,8 @@ def host(game, now):
         state['answer'] = _answer(rnd.snapshot)
     elif game.phase == P.TABLE:
         q = following.snapshot
-        state['next'] = {'text': q['text'], 'label': Kind(q['kind']).label, 'seconds': q['seconds'], 'double': q['double']}
+        # Ответ и решение следующего вопроса ведущий читает заранее
+        state['next'] = {'question': _question(following, 0), 'answer': _answer(q), 'label': Kind(q['kind']).label, 'seconds': q['seconds'], 'double': q['double']}
     elif game.phase == P.FINISHED:
         state['shares'] = _shares(game, len(people))
     return state

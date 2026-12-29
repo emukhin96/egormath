@@ -18,13 +18,22 @@
       : q.options ? `<span class="chip a${q.kind === 'tf' ? (v ? 0 : 2) : v}">${q.kind === 'tf' ? q.options[v] : D.LETTERS[v]}</span>` : V.given(q, v);
     return shown + (p.correct == null ? '' : p.correct ? '<span class="ok" role="img" aria-label="верно">✓</span>' : '<span class="no" role="img" aria-label="неверно">✕</span>');
   }
-  const list = (s, right) => `<ul class="pl ${s.question && V.masked(s.question) ? 'tall' : ''}">${s.people.map(p => `<li><span>${esc(p.name)}</span><span>${p.online ? '' : '<span class="s">нет связи</span> '}${right(p)}</span></li>`).join('')}</ul>`;
+  const list = (s, right) => `<ul class="pl ${s.question && V.masked(s.question) ? 'tall' : ''}">${s.people.map(p => `<li><span><button class="lk" id="person-${p.id}" data-person="${p.id}" aria-label="Изменить: ${esc(p.name)}">${esc(p.name)}</button></span><span>${p.online ? '' : '<span class="s">нет связи</span> '}${right(p)}</span></li>`).join('')}</ul>`;
   const removal = p => `<button class="lk" id="remove-${p.id}" data-remove="${p.id}" aria-label="Удалить: ${esc(p.name)}">Удалить</button>`;
   const button = (name, label, cls = '', off = false) => `<button class="btn ${cls}" id="do-${name}" data-command="${name}" ${off ? 'disabled' : ''}>${label}</button>`;
   const door = s => button(s.entry_open ? 'close_entry' : 'open_entry', s.entry_open ? 'Закрыть вход' : 'Открыть вход', 'o');
   const ends = '<button class="btn o" id="do-people" data-do="people">Участники</button><button class="btn x" id="ask-finish" data-ask="finish">Завершить игру</button>';
   const links = () => `<div class="btns links"><button class="btn o" id="do-copy" data-do="copy">${copied ? 'Скопировано' : 'Скопировать ссылку'}</button><a class="btn o" href="${esc(config.screen)}" target="_blank" rel="noopener">Общий экран</a></div>`;
   const answer = (q, a) => (q.kind === 'one' ? D.LETTERS[a.answer] + ': ' : '') + (q.kind === 'tf' ? `«${V.right(q, a)}»` : V.right(q, a));
+
+  /* Вопрос целиком, верный ответ и решение: ведущий видит их сразу, участники — на разборе */
+  function task(q, a) {
+    const items = q.options && q.kind !== 'tf' ? `<ul class="opts">${q.options.map((o, i) => `<li><span class="chip ${q.kind === 'err' ? 'ink' : 'a' + i}">${q.kind === 'err' ? i + 1 : D.LETTERS[i]}</span> ${tx(o)}</li>`).join('')}</ul>`
+      : a.hints ? `<ol class="opts">${a.hints.map(h => `<li>${tx(h)}</li>`).join('')}</ol>` : '';
+    return `<div class="task"><p>${tx(q.text)}</p>${q.image ? `<img src="${esc(q.image.url)}" alt="Картинка к вопросу">` : ''}${items}
+      ${q.kind === 'poll' ? '' : `<div class="para">${V.rightLabel(q)} <b>${answer(q, a)}</b></div>`}
+      ${a.explanation.trim() ? `<div class="para">Решение<div class="sol">${tx(a.explanation)}</div></div>` : ''}</div>`;
+  }
 
   function lobby(s) {
     return `<p class="mid">${esc(config.link.split('://')[1])}</p>${links()}<p class="mid gap">${s.people.length} из 30</p>${list(s, removal)}
@@ -33,18 +42,17 @@
   }
   function question(s) {
     const q = s.question;
-    return `<div class="row"><span>${s.round_no} из ${s.rounds}</span><span class="mid" data-left></span></div><p>${tx(q.text)}</p>
-      ${q.kind === 'poll' ? '' : `<div class="para">${V.rightLabel(q)} <b>${answer(q, s.answer)}</b></div>`}${list(s, p => given(p, q))}
+    return `<div class="row"><span>${s.round_no} из ${s.rounds}</span><span class="mid" data-left></span></div>${task(q, s.answer)}${list(s, p => given(p, q))}
       <div class="btns">${button('close', 'Закрыть приём')}${ends}</div>`;
   }
   function review(s) {
     const q = s.question, right = s.people.filter(p => p.correct).length;
-    const title = V.exact(q) ? `Верно ${right} из ${s.people.length}` : q.kind === 'poll' ? 'Опрос' : `${V.rightLabel(q)} ${answer(q, s.answer)}`;
-    return `<p class="mid">${title}</p>${list(s, p => p.answered ? given(p, q) + (V.exact(q) || q.kind === 'poll' ? '' : ` <b>+${p.points}</b>`) : '–')}
+    const title = V.exact(q) ? `Верно ${right} из ${s.people.length}` : q.kind === 'poll' ? 'Опрос' : `Ответили ${s.people.filter(p => p.answered).length} из ${s.people.length}`;
+    return `<p class="mid">${title}</p>${task(q, s.answer)}${list(s, p => p.answered ? given(p, q) + (V.exact(q) || q.kind === 'poll' ? '' : ` <b>+${p.points}</b>`) : '–')}
       <div class="btns">${button('next', 'Дальше')}${ends}</div>`;
   }
-  const table = s => `<p class="mid">Следующий вопрос</p><p>${tx(s.next.text)}</p>
-    <p class="s">${s.next.label}, ${s.next.seconds} с${s.next.double ? ', очки вдвое' : ''}</p><div class="btns">${button('next', 'Дальше')}${ends}</div>`;
+  const table = s => `<p class="mid">Следующий вопрос</p>
+    <p class="s">${s.next.label}, ${s.next.seconds} с${s.next.double ? ', очки вдвое' : ''}</p>${task(s.next.question, s.next.answer)}<div class="btns">${button('next', 'Дальше')}${ends}</div>`;
   const again = () => config.set ? '<div class="btns"><button class="btn" data-do="again">Запустить ещё раз</button></div>' : '';
   const results = s => `<p class="mid">Итоги</p>${s.shares.length ? `<p>Доля верных ответов</p><ul class="pl one">${s.shares.map(r =>
     `<li><span>${tx(r.text)}</span><span>${r.share}%</span></li>`).join('')}</ul>` : ''}${again()}`;
@@ -64,6 +72,7 @@
     if (V.waiting(state)) box.querySelector('[data-left]').textContent = state.question.seconds;
     V.tick(box, state);
     if ($('#people').open) paintPeople();
+    if ($('#person').open && !person()) $('#person').close();
     if ($('#ask').open) paintAsk();
     guard();
   }
@@ -122,7 +131,41 @@
     $('#ask [data-do=yes]').textContent = label;
   }
 
+  /* Участник: новое имя или удаление. Поле не перерисовываем, в нём печатают */
+  const REFUSED = {empty_name: 'Введите имя', long_name: 'Не длиннее 20 знаков', name_taken: 'Имя занято'};
+  let chosen = null;
+  const person = () => !ENDED.includes(state.phase) && state.people.find(p => p.id === chosen);
+  const wrong = text => { $('#person .err').textContent = text; };
+  function openPerson(id) {
+    chosen = id;
+    if (!person()) return;
+    $('#new-name').value = person().name;
+    wrong('');
+    $('#person').showModal();
+    $('#new-name').select();
+  }
+  async function rename() {
+    const id = chosen;
+    wrong('');
+    try {
+      const next = await Net.request(config.base + 'command/', {name: 'rename', participant: id, to: $('#new-name').value});
+      if (next.phase) state = next;
+      if (id !== chosen) return;
+      if (next.refusal) return wrong(REFUSED[next.refusal]);
+      $('#person').close();
+      draw();
+    } catch { wrong('Нет связи. Попробуйте ещё раз.'); }
+  }
+  function remove(id) {
+    const p = state.people.find(x => x.id === id), gone = s => !s.people.some(x => x.id === id);
+    const go = () => command('remove', {participant: id}, gone);
+    if (!p) return;
+    if (state.phase === 'lobby') go(); else ask(() => [`Удалить: ${p.name}?`, 'Ответы и очки исчезнут', 'Удалить'], gone, go);
+  }
+
   const DO = {
+    'drop-person'() { $('#person').close(); remove(chosen); },
+    'shut-person'() { $('#person').close(); },
     yes() { $('#ask').close(); asking.action(); },
     no() { $('#ask').close(); },
     people() { paintPeople(); $('#people').showModal(); },
@@ -136,16 +179,14 @@
     pressed = false;
     const hit = e.target.closest('button');
     if (!hit || hit.disabled || hit.ariaDisabled === 'true' || !state) return;
-    const {command: name, ask: question, remove, do: action} = hit.dataset;
+    const {command: name, ask: question, remove: gone, person: id, do: action} = hit.dataset;
     if (name) command(name);
     else if (question) ask(ASK[question], DONE[question], () => command(question, {}, DONE[question]));
-    else if (remove) {
-      const p = state.people.find(x => x.id === +remove), gone = s => !s.people.some(x => x.id === +remove);
-      const go = () => command('remove', {participant: +remove}, gone);
-      if (!p) return;
-      if (state.phase === 'lobby') go(); else ask(() => [`Удалить: ${p.name}?`, 'Ответы и очки исчезнут', 'Удалить'], gone, go);
-    } else if (action) DO[action]();
+    else if (gone) remove(+gone);
+    else if (id) openPerson(+id);
+    else if (action) DO[action]();
   });
+  $('#person form').addEventListener('submit', e => { e.preventDefault(); rename(); });
   document.addEventListener('pointerdown', () => { pressed = true; });
   // click приходит сразу после pointerup, на телефоне чуть позже
   for (const end of ['pointerup', 'pointercancel']) document.addEventListener(end, () => setTimeout(() => { pressed = false; draw(); }, 50));

@@ -1,4 +1,4 @@
-"""Участники: вход, связь, удаление (docs/system/game/states.md, S73–S93).
+"""Участники: вход, связь, имя, удаление (docs/system/game/states.md, S73–S93, S139–S144).
 
 Место и имя держит строка ``Participant``. Телефон узнаётся по ключу в cookie,
 открытая вкладка — по случайному номеру ``tab``: работает последняя открытая.
@@ -127,6 +127,22 @@ def leave(participant, tab, now):
     и вопрос не должен закрыться у него под руками."""
     until = now - ONLINE_FOR + RETURN_FOR
     Participant.objects.filter(pk=participant.pk, tab=tab, seen_at__gt=until).update(seen_at=until)
+
+
+def rename(participant, raw, now):
+    """Ведущий меняет имя: место, очки и ответы остаются (S139–S144)."""
+    name = clean_name(raw)
+    if not name:
+        raise JoinError('empty_name')
+    if len(name) > NAME_LENGTH:
+        raise JoinError('long_name')
+    with transaction.atomic():
+        game = engine.lock(participant.game_id)
+        active = game.participants.exclude(status=Status.REMOVED)
+        if active.filter(name_key=name_key(name)).exclude(pk=participant.pk).exists():
+            raise JoinError('name_taken')
+        if active.filter(pk=participant.pk).update(name=name, name_key=name_key(name)):
+            engine.touch(game)
 
 
 def remove(participant, now):

@@ -242,6 +242,13 @@ body:has(.phone) { overscroll-behavior: none; }
 .pl li > :last-child { flex: none; }
 .pl.one { columns: 1; }
 #people .pl { columns: 1; max-height: 50svh; overflow-y: auto; }
+/* Пульт: вопрос с ответом и решением */
+.task { overflow-wrap: anywhere; }
+.task img { display: block; max-width: 100%; max-height: 240px; margin: 8px 0; }
+.opts { margin: 8px 0; padding: 0; list-style: none; display: grid; gap: 6px; }
+ol.opts { padding-left: 1.4em; list-style: decimal; }
+.sol { background: var(--pale); border-radius: 8px; padding: 8px 12px; margin-top: 4px; max-height: 40svh; overflow-y: auto; }
+#person .err:empty { display: none; }
 .chip { color: #fff; border-radius: 5px; padding: 2px 8px; font-weight: 600; }
 .ok, .no { font-weight: 600; font-size: 18px; margin-left: 8px; }
 .ok { color: var(--green); }

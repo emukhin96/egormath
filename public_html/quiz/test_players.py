@@ -178,6 +178,27 @@ class RemoveTests(GameCase):
         players.remove(self.people[0], at(5))
         self.assertEqual(Participant.objects.values().get(pk=self.people[0].pk), before)
 
+    def test_s139_s140_s141_rename(self):
+        self.reply(self.people[0], 1, 4)
+        for status, name in ((Status.JOINED, 'Анна'), (Status.INVITED, '  Аня   П. '), (Status.JOINED, 'АННА')):
+            Participant.objects.filter(pk=self.people[0].pk).update(status=status)
+            players.rename(self.people[0], name, at(60))
+            person = Participant.objects.get(pk=self.people[0].pk)
+            self.assertEqual((person.name, person.status), (' '.join(name.split()), status))
+        self.assertEqual(Answer.objects.get().participant, person)
+        players.join(self.game.code, 'Аня', 'other', at(61))
+
+    def test_s142_s143_s144_refused_names(self):
+        players.join(self.game.code, 'Давид', 'other', at(4))
+        for name, code in (('Давид', 'name_taken'), ('давид', 'name_taken'), ('', 'empty_name'), (None, 'empty_name'), ('я' * 21, 'long_name')):
+            with self.subTest(name), self.assertRaises(players.JoinError) as caught:
+                players.rename(self.people[0], name, at(4))
+            self.assertEqual(caught.exception.code, code)
+        players.rename(self.people[0], 'Аня', at(4))  # то же имя не мешает само себе
+        players.remove(self.people[0], at(5))
+        players.rename(self.people[0], 'Другое', at(6))
+        self.assertEqual(Participant.objects.get(pk=self.people[0].pk).name, 'Аня')
+
     def test_removed_and_invited_are_never_online(self):
         for status in (Status.REMOVED, Status.INVITED):
             self.people[0].status = status

@@ -110,7 +110,7 @@
       <div id="picture-note"></div>
       <div class="formula" id="formula" hidden></div>
       ${BODY[d.kind](d)}
-      <label>Пояснение после ответа<textarea class="in low" data-f="explanation" data-tex maxlength="1000">${esc(d.explanation)}</textarea></label>
+      <label>Решение<span class="s"> участники увидят его на разборе</span><textarea class="in low" data-f="explanation" data-tex maxlength="1000">${esc(d.explanation)}</textarea></label>
       <p class="err" id="bad" role="alert"></p>
       <div class="row wrap"><label class="time">Время<select class="in" data-f="seconds">${seconds.map(s =>
         `<option value="${s}" ${s === d.seconds ? 'selected' : ''}>${s} с</option>`).join('')}</select></label>

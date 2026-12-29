@@ -15,6 +15,24 @@ SECRETS = {'num': ['12,5', '12.5'], 'near': ['604'], 'est': ['3/8', '0.375'], 'c
            'hint': ['квадрат', 'Сумма', 'чётное', '36']}
 
 
+class HostTaskTests(GameCase):
+    def test_host_reads_answer_and_solution_in_advance(self):
+        """Во время вопроса и перед ним; телефон и общий экран решения не получают."""
+        for kind in SAMPLES:
+            self.start(sample('tf'), {**sample(kind), 'explanation': 'Секретное решение'}, names=('Аня', 'Лев'))
+            self.do('close', 4)
+            for name, second in (('next', 5), ('next', 6)):
+                self.do(name, second)
+                now = at(second + 4)
+                host = payload.host(self.game, now)
+                with self.subTest(kind=kind, phase=self.game.phase):
+                    shown = host.get('next') or host
+                    self.assertEqual(shown['question']['kind'], kind)
+                    self.assertEqual(shown['answer']['explanation'], 'Секретное решение')
+                    for state in (payload.player(self.game, self.people[0], now), payload.screen(self.game, now)):
+                        self.assertNotIn('Секретное', json.dumps(state, ensure_ascii=False))
+
+
 class SecretTests(GameCase):
     def test_no_answer_before_review(self):
         for kind in SAMPLES:
@@ -233,6 +251,18 @@ class GameUrlTests(QuizCase):
         self.assertEqual(self.command('remove', participant=Participant.objects.get().pk).json()['people'], [])
         self.assertEqual(self.state(0, 'new')['status'], 'removed')
         self.assertEqual(self.phone(0, 'answer', round_no=1, value=1), {'result': 'removed'})
+
+    def test_s140_s144_rename_command(self):
+        self.phone(0, 'join', name='Аня')
+        self.phone(1, 'join', name='Лев')
+        anna = Participant.objects.get(name='Аня').pk
+        self.assertEqual(self.command('rename', participant=anna, to='Лев').json()['refusal'], 'name_taken')
+        shown = self.command('rename', participant=anna, to='Анна').json()
+        self.assertNotIn('refusal', shown)
+        self.assertEqual({p['name'] for p in shown['people']}, {'Анна', 'Лев'})
+        self.assertEqual(self.state(0)['me']['name'], 'Анна')
+        self.assertEqual(self.command('rename', participant=anna).json()['refusal'], 'empty_name')
+        self.assertEqual(self.command('rename', participant=10 ** 6, to='Я').status_code, 404)
 
     def test_leave(self):
         self.phone(0, 'join', name='Аня')

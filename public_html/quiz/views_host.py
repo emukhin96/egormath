@@ -267,6 +267,12 @@ def host_command(request, pk):
         if data.get('name') == 'remove':
             participant = get_object_or_404(Participant, game=game, pk=_pk(data.get('participant')))
             players.remove(participant, now)
+        elif data.get('name') == 'rename':
+            participant = get_object_or_404(Participant, game=game, pk=_pk(data.get('participant')))
+            try:
+                players.rename(participant, data.get('to'), now)
+            except players.JoinError as error:
+                return JsonResponse({**payload.host(game, now), 'refusal': error.code})
         else:
             engine.command(pk, data.get('name'), data.get('phase'), data.get('round_no'), now)
     except ValueError:

@@ -663,6 +663,57 @@ if (!part || part === 'game') {
     assert.deepEqual(panel.errors, []);
   });
 
+  test('S140 S144: решение на пульте сразу, новое имя участника', async () => {
+    const solution = 'Сторона стала $3a$, площадь $(3a)^2=9a^2$.\nОна выросла в 9 раз.';
+    const panel = await host(), code = await launch(panel, [{...Q.one, explanation: solution}, {...Q.num, explanation: 'Решение второй задачи'}], 'Пульт с решением');
+    const [anna, lev] = await Promise.all(['Аня', 'xXx'].map(name => phone(code, name)));
+    await panel.getByText('2 из 30').waitFor();
+    await shot(panel, 'host-lobby');
+    const rename = async name => { await panel.getByLabel('Имя', {exact: true}).fill(name); await button(panel, 'Переименовать').click(); };
+    await button(panel, 'Изменить: xXx').click();
+    await rename('аня');
+    await see(panel, 'Имя занято');
+    await rename('Лев');
+    await see(lev, 'Лев');
+    await button(panel, 'Изменить: Лев').waitFor();
+
+    await button(panel, 'Начать').click();
+    await button(anna, 'В 9').click();
+    await button(panel, 'Изменить: Аня').waitFor();
+    await panel.locator('.sol').getByText('Она выросла в 9 раз.').waitFor();
+    await panel.locator('.pl li').filter({hasText: 'Аня'}).getByLabel('верно', {exact: true}).waitFor();
+    assert.equal(await anna.getByText('Она выросла').count() + await lev.getByText('Она выросла').count(), 0);
+    await shot(panel, 'host-question');
+    // Имя набирают, пока идёт таймер и приходят ответы
+    await button(panel, 'Изменить: Лев').click();
+    await panel.getByLabel('Имя', {exact: true}).fill('');
+    await panel.getByLabel('Имя', {exact: true}).pressSequentially('Лев П.', {delay: 150});
+    await shot(panel, 'host-person');
+    await button(panel, 'Переименовать').click();
+    await button(panel, 'Изменить: Лев П.').waitFor();
+    await button(lev, 'А 3').click();
+    await see(panel, 'Верно 1 из 2');
+    await shot(panel, 'host-review');
+    await button(panel, 'Дальше').click();
+    await see(panel, 'Следующий вопрос');
+    await panel.locator('.sol').getByText('Решение второй задачи').waitFor();
+    await shot(panel, 'host-next');
+    await panel.setViewportSize({width: 390, height: 844});
+    await fits(panel);
+    await shot(panel, 'host-next-phone');
+    // Удаление из того же окна
+    await button(panel, 'Дальше').click();
+    await button(panel, 'Изменить: Лев П.').click();
+    await button(panel, 'Удалить из игры').click();
+    await see(panel, 'Удалить: Лев П.?');
+    await button(panel, 'Удалить').last().click();
+    await see(lev, 'Вас удалили из игры');
+    await fits(panel);
+    await shot(panel, 'host-question-phone');
+    await close([anna, lev]);
+    assert.deepEqual(panel.errors, []);
+  });
+
   test('быстрые и поздние нажатия на пульте', async () => {
     const panel = await host(), code = await launch(panel, [Q.tf, {...Q.one, seconds: 6}, Q.num], 'Быстрые нажатия');
     const [anna, lev] = await Promise.all(['Аня', 'Лев', 'Мариам', 'Нарек'].map(name => phone(code, name)));
