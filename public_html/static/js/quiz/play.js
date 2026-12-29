@@ -12,7 +12,7 @@
   const Mask = window.QuizMask;
   const JOIN_ERRORS = {empty_name: 'Введите имя', long_name: 'Имя длиннее 20 знаков'};
 
-  const L = {state: null, offline: false, name: '', joining: false, error: '', round: 0, draft: null, sending: null, retrying: false, sent: null, late: 0};
+  const L = {state: null, offline: false, name: '', joining: false, error: '', round: 0, draft: null, sending: null, retrying: false, sent: null, late: 0, leaving: 0};
   let net = null, beating = 0;
 
   /* --- Экраны: [классы, разметка] --- */
@@ -31,14 +31,18 @@
     if (s.status === 'join') return s.refusal ? ['', msg(...REFUSALS[s.refusal])] : ['', joinForm(s)];
     if (s.phase === 'cancelled') return ['', msg('Игра отменена')];
     if (s.phase === 'finished') return ['', summary(s)];
+    if (s.phase === 'question' && locked(s)) return ['', head(s) + msg('Вы ушли со страницы', 'Попросите ведущего разблокировать вопрос')];
     if (s.phase === 'question' && !V.waiting(s) && value() == null) return question(s);
     if (L.offline) return ['', msg('Нет связи', 'Проверьте интернет. Очки сохранены.')];
-    if (s.phase === 'lobby') return ['ap', `<div class="mida c"><p class="xl">${esc(s.me.name)}</p><p>Ждём начала</p></div><p class="c">Вошли ${s.joined}</p>`];
+    if (s.phase === 'lobby') return ['ap', `<div class="mida c"><p class="xl">${esc(s.me.name)}</p><p>Ждём начала</p>${config.lock ? '<p>Во время вопроса не уходите со страницы</p>' : ''}</div><p class="c">Вошли ${s.joined}</p>`];
     if (V.waiting(s)) return ['ap', `<p class="big mida c">${s.round_no} из ${s.rounds}</p>`];
     if (s.phase === 'question') return ['lv', head(s) + mine(s.question, value(), '<p class="big">Ответ принят</p>')];
     if (s.host_offline) return ['ap', msg('Ждём ведущего', 'Связь с ведущим пропала') + place(s)];
     return s.phase === 'table' ? ['', table(s)] : review(s);
   }
+
+  // leaving — телефон уже закрыл вопрос, но сервер об этом ещё не ответил
+  const locked = s => s.locked || L.leaving === s.round_no;
 
   function joinForm(s) {
     return `<p class="mid">${esc(s.title)}</p><form class="mida" id="join"><label>Ваше имя<input id="name" class="in ${L.error ? 'e' : ''}" maxlength="20" autocomplete="off" enterkeyhint="go" value="${esc(L.name)}"></label>
@@ -197,9 +201,27 @@
     L.retrying = false;
     if (result === 'accepted') { L.sent = sending; if (V.masked(s.question)) net.refresh(); } // запись ответа по маске рисует сервер
     else if (result === 'late') L.late = round;
-    else if (result === 'removed' || result === 'replaced') net.refresh();
+    else if (result === 'removed' || result === 'replaced' || result === 'locked') net.refresh();
     else L.error = numberError(s.question, result);
     draw();
+  }
+
+  /* --- Контроль --- */
+
+  /* Вопрос открыт, и ответа ещё нет: только тогда уход и копирование важны */
+  function open() {
+    const s = L.state;
+    return s?.status === 'in' && s.phase === 'question' && !V.waiting(s) && clock.now() < s.closes_at && !locked(s) && !L.sending && value() == null ? s.round_no : 0;
+  }
+  const signal = (round, kind, more = {}) => Net.send(config.base + 'signal/',
+    {tab, kind, round_no: round, key: [...crypto.getRandomValues(new Uint8Array(12))].map(b => b.toString(16).padStart(2, '0')).join(''), ...more}, {until: L.state.closes_at});
+  async function onLeave(round) {
+    if (config.lock) { L.leaving = round; draw(); }
+    const reply = await signal(round, 'leave');
+    if (L.state.round_no === round && reply) L.state.locked = !!reply.locked;
+    if (L.leaving === round && reply) L.leaving = 0;
+    draw();
+    net.refresh();
   }
 
   function numberError(q, code) {
@@ -276,5 +298,7 @@
   beat(true).then(() => {
     net = Net.start({liveUrl: config.live, stateUrl: () => `${config.base}state/?tab=${tab}`, onState,
       onOffline(offline) { if (offline !== L.offline) { L.offline = offline; draw(); } }});
+    window.QuizGuard.start({box, key: 'quiz-left-' + config.code, active: open, onLeave, swap: config.swap,
+      onCopy(copied) { signal(L.state.round_no, 'copy', copied); }});
   });
 })();

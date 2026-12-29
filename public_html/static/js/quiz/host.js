@@ -12,13 +12,18 @@
 
   /* Ответ участника и сразу верно или неверно (explanation.md, «Кто что видит») */
   function given(p, q) {
-    if (!p.answered) return '';
+    if (!p.answered) return unlock(p);
     const v = p.value;
     const shown = q.kind === 'err' ? `<span class="chip ink">${v + 1}</span>`
       : q.options ? `<span class="chip a${q.kind === 'tf' ? (v ? 0 : 2) : v}">${q.kind === 'tf' ? q.options[v] : D.LETTERS[v]}</span>` : V.given(q, v);
     return shown + (p.correct == null ? '' : p.correct ? '<span class="ok" role="img" aria-label="верно">✓</span>' : '<span class="no" role="img" aria-label="неверно">✕</span>');
   }
-  const list = (s, right) => `<ul class="pl ${s.question && V.masked(s.question) ? 'tall' : ''}">${s.people.map(p => `<li><span><button class="lk" id="person-${p.id}" data-person="${p.id}" aria-label="Изменить: ${esc(p.name)}">${esc(p.name)}</button></span><span>${p.online ? '' : '<span class="s">нет связи</span> '}${right(p)}</span></li>`).join('')}</ul>`;
+  /* Что заметил контроль: «2 копирования, 1 уход» */
+  const NAMES = {copy: ['копирование', 'копирования', 'копирований'], leave: ['уход', 'ухода', 'уходов']};
+  const noticed = signals => ['copy', 'leave'].map(kind => [kind, signals.filter(x => x.kind === kind).length]).filter(([, n]) => n)
+    .map(([kind, n]) => `${n} ${T.plural(n, ...NAMES[kind])}`).join(', ');
+  const unlock = p => p.locked ? `<button class="lk" id="unlock-${p.id}" data-unlock="${p.id}" aria-label="Разблокировать: ${esc(p.name)}">Разблокировать</button>` : '';
+  const list = (s, right) => `<ul class="pl ${s.question && V.masked(s.question) ? 'tall' : ''}">${s.people.map(p => `<li><span><button class="lk" id="person-${p.id}" data-person="${p.id}" aria-label="Изменить: ${esc(p.name)}">${esc(p.name)}</button>${p.signals.length ? ` <span class="s seen">${noticed(p.signals)}</span>` : ''}</span><span>${p.online ? '' : '<span class="s">нет связи</span> '}${right(p)}</span></li>`).join('')}</ul>`;
   const removal = p => `<button class="lk" id="remove-${p.id}" data-remove="${p.id}" aria-label="Удалить: ${esc(p.name)}">Удалить</button>`;
   const button = (name, label, cls = '', off = false) => `<button class="btn ${cls}" id="do-${name}" data-command="${name}" ${off ? 'disabled' : ''}>${label}</button>`;
   const door = s => button(s.entry_open ? 'close_entry' : 'open_entry', s.entry_open ? 'Закрыть вход' : 'Открыть вход', 'o');
@@ -43,7 +48,7 @@
   function question(s) {
     const q = s.question;
     return `<div class="row"><span>${s.round_no} из ${s.rounds}</span><span class="mid" data-left></span></div>${task(q, s.answer)}${list(s, p => given(p, q))}
-      <div class="btns">${button('close', 'Закрыть приём')}${ends}</div>`;
+      <div class="btns">${button('close', 'Закрыть приём')}${s.people.filter(p => p.locked).length > 1 ? '<button class="btn o" id="unlock-all" data-unlock="">Разблокировать всех</button>' : ''}${ends}</div>`;
   }
   function review(s) {
     const q = s.question, right = s.people.filter(p => p.correct).length;
@@ -55,7 +60,12 @@
     <p class="s">${s.next.label}, ${s.next.seconds} с${s.next.double ? ', очки вдвое' : ''}</p>${task(s.next.question, s.next.answer)}<div class="btns">${button('next', 'Дальше')}${ends}</div>`;
   const again = () => config.set ? '<div class="btns"><button class="btn" data-do="again">Запустить ещё раз</button></div>' : '';
   const results = s => `<p class="mid">Итоги</p>${s.shares.length ? `<p>Доля верных ответов</p><ul class="pl one">${s.shares.map(r =>
-    `<li><span>${tx(r.text)}</span><span>${r.share}%</span></li>`).join('')}</ul>` : ''}${again()}`;
+    `<li><span>${tx(r.text)}</span><span>${r.share}%</span></li>`).join('')}</ul>` : ''}${watched(s)}${again()}`;
+  const watched = s => s.people.some(p => p.signals.length) ? `<p class="gap">Копирование и уход со страницы</p>${s.people.filter(p => p.signals.length).map(p =>
+    `<details><summary>${esc(p.name)}: ${noticed(p.signals)}</summary>${signals(p)}</details>`).join('')}` : '';
+  /* Каждый случай: какой вопрос, что скопировано и что попало в буфер */
+  const signals = p => `<ul class="sig">${p.signals.map(x => `<li>Вопрос ${x.round_no}: ${x.kind === 'copy' ? 'копирование' : 'уход со страницы'}${x.text ? `<div class="sol">${tx(x.text)}</div>` : ''}${
+    x.swapped ? `<div>В буфер попало</div><div class="sol">${tx(x.swapped)}</div>` : ''}</li>`).join('')}</ul>`;
 
   const VIEWS = {lobby, question, review, table, finished: results, cancelled: () => `<p class="mid">Игра отменена</p>${again()}`};
 
@@ -72,13 +82,13 @@
     if (V.waiting(state)) box.querySelector('[data-left]').textContent = state.question.seconds;
     V.tick(box, state);
     if ($('#people').open) paintPeople();
-    if ($('#person').open && !person()) $('#person').close();
+    if ($('#person').open) { if (person()) paintSignals(); else $('#person').close(); }
     if ($('#ask').open) paintAsk();
     guard();
   }
   function guard() {
     const still = Date.now() < calm;
-    for (const b of document.querySelectorAll('[data-command], [data-remove], [data-ask]')) {
+    for (const b of document.querySelectorAll('[data-command], [data-remove], [data-ask], [data-unlock]')) {
       b.toggleAttribute('data-busy', running > 0 && !b.dataset.ask);
       if (still || b.hasAttribute('data-busy')) b.setAttribute('aria-disabled', 'true'); else b.removeAttribute('aria-disabled');
     }
@@ -136,11 +146,13 @@
   let chosen = null;
   const person = () => !ENDED.includes(state.phase) && state.people.find(p => p.id === chosen);
   const wrong = text => { $('#person .err').textContent = text; };
+  const paintSignals = () => V.put($('#signals'), '', person().signals.length ? signals(person()) : '');
   function openPerson(id) {
     chosen = id;
     if (!person()) return;
     $('#new-name').value = person().name;
     wrong('');
+    paintSignals();
     $('#person').showModal();
     $('#new-name').select();
   }
@@ -179,10 +191,11 @@
     pressed = false;
     const hit = e.target.closest('button');
     if (!hit || hit.disabled || hit.ariaDisabled === 'true' || !state) return;
-    const {command: name, ask: question, remove: gone, person: id, do: action} = hit.dataset;
+    const {command: name, ask: question, remove: gone, person: id, unlock: whom, do: action} = hit.dataset;
     if (name) command(name);
     else if (question) ask(ASK[question], DONE[question], () => command(question, {}, DONE[question]));
     else if (gone) remove(+gone);
+    else if (whom != null) command('unlock', whom ? {participant: +whom} : {});
     else if (id) openPerson(+id);
     else if (action) DO[action]();
   });

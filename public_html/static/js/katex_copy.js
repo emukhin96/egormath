@@ -4,7 +4,7 @@
    исходным LaTeX в $…$. Тот же текст пишет журнал работы (work_activity.js). */
 (function () {
   'use strict';
-  const BLOCKS = 'p, div, li, br, h1, h2, h3, h4, tr, .katex-display';
+  const BLOCKS = 'p, div, li, br, button, h1, h2, h3, h4, tr, .katex-display';
   const KATEX_PARTS = '.katex, .katex-mathml, .katex-html';
 
   function element(node) {
@@ -27,7 +27,8 @@
   }
   // Текст диапазона: формулы — LaTeX, абзацы — с новой строки. `drop` —
   // селектор того, что выбросить (номера задач и звёзды в журнале работы).
-  function plainText(range, drop = '') {
+  // `skip` — что не считается текстом: в викторине варианты стоят на кнопках.
+  function plainText(range, drop = '', skip = 'script, style, button, [aria-hidden="true"]') {
     const fragment = wholeFormulas(range).cloneContents();
     fragment.querySelectorAll('.katex').forEach(formula => {
       const tex = texOf(formula);
@@ -36,7 +37,7 @@
     });
     // Остатки формул без корня .katex (если вдруг) не должны дать дубль
     fragment.querySelectorAll('.katex-mathml, .katex-html').forEach(node => node.remove());
-    fragment.querySelectorAll('script, style, button, [aria-hidden="true"]' + (drop ? ', ' + drop : ''))
+    fragment.querySelectorAll(skip + (drop ? ', ' + drop : ''))
       .forEach(node => node.remove());
     // Переводы строк исходного HTML — просто пробелы, как и на экране
     const walker = document.createTreeWalker(fragment, NodeFilter.SHOW_TEXT);
@@ -46,9 +47,9 @@
     fragment.querySelectorAll(BLOCKS).forEach(node => node.append('\n'));
     return fragment.textContent.replace(/ *\n[\s]*/g, '\n').replace(/ {2,}/g, ' ').trim();
   }
-  function selectionText(selection, drop = '') {
+  function selectionText(selection, drop = '', skip) {
     const parts = [];
-    for (let i = 0; i < selection.rangeCount; i++) parts.push(plainText(selection.getRangeAt(i), drop));
+    for (let i = 0; i < selection.rangeCount; i++) parts.push(plainText(selection.getRangeAt(i), drop, skip));
     return parts.filter(Boolean).join('\n');
   }
   function hasFormula(selection) {

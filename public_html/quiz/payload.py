@@ -8,8 +8,8 @@
 from collections import Counter
 from fractions import Fraction
 
-from . import engine, images, kinds, scoring
-from .models import ONLINE_FOR, Answer, Game, Kind, Participant, Round
+from . import engine, images, kinds, scoring, watch
+from .models import ONLINE_FOR, Answer, Game, Kind, Participant, Round, Signal
 
 P = Game.Phase
 Status = Participant.Status
@@ -72,6 +72,9 @@ def player(game, participant, now):
     state.update(status='in', host_offline=host_offline(game, now), me=_me(participant, people))
     if game.phase == P.LOBBY:
         state['joined'] = len(people)
+    elif watch.is_locked(game, participant):
+        # Закрытый вопрос не приходит на телефон вовсе (S145)
+        state.update(locked=True, question=None)
     elif game.phase in (P.QUESTION, P.REVIEW):
         answer = rnd.answers.filter(participant=participant).first()
         # Свой ответ виден сразу, оценка — после закрытия приёма
@@ -186,8 +189,10 @@ def host(game, now):
     state, rnd, following = _common(game, now)
     people = _people(game)
     given = {a.participant_id: a for a in rnd.answers.all()} if game.phase in (P.QUESTION, P.REVIEW) else {}
+    signals = _signals(game)
     state.update(entry_open=game.entry_open, can_start=len(people) >= engine.MIN_PLAYERS, people=[
         {'id': p.pk, 'name': p.name, 'online': p.is_online(now), 'answered': p.pk in given,
+         'locked': watch.is_locked(game, p), 'signals': signals.get(p.pk, []),
          **({'value': kinds.display(rnd.snapshot, given[p.pk].value), 'correct': given[p.pk].correct, 'points': given[p.pk].points}
             if p.pk in given else {})} for p in people])
     if game.phase == P.QUESTION:
@@ -200,6 +205,16 @@ def host(game, now):
     elif game.phase == P.FINISHED:
         state['shares'] = _shares(game, len(people))
     return state
+
+
+def _signals(game):
+    """Что заметил контроль, по участникам (S145–S162)."""
+    found = {}
+    for s in Signal.objects.filter(participant__game=game).select_related('round').only(
+            'participant_id', 'kind', 'text', 'swapped', 'round__no'):
+        found.setdefault(s.participant_id, []).append(
+            {'kind': s.kind, 'round_no': s.round.no, 'text': s.text, 'swapped': s.swapped})
+    return found
 
 
 def _shares(game, total):

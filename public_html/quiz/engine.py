@@ -39,13 +39,14 @@ class NotReady(ValueError):
 
 # --- Запуск ---
 
-def create_game(quiz_set, invite, mode):
+def create_game(quiz_set, invite, mode, **watch):
+    """``watch`` — настройки контроля: ``lock_on_leave``, ``swap_numbers``."""
     with transaction.atomic():
         quiz_set = QuizSet.objects.select_for_update().get(pk=quiz_set.pk)
         if not quiz_set.is_ready:
             raise NotReady
         game = _new_game(host=quiz_set.owner, source=quiz_set, title=quiz_set.title, invite=invite, scoring=mode,
-                         screen_token=secrets.token_urlsafe(16))
+                         screen_token=secrets.token_urlsafe(16), **watch)
         Round.objects.bulk_create(
             Round(game=game, no=no, snapshot=sets.as_dict(question), image_id=question.image_id)
             for no, question in enumerate(quiz_set.questions.all(), 1))

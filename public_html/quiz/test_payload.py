@@ -1,8 +1,11 @@
 """Что видит каждый экран (explanation.md, «Кто что видит»), и адреса игры."""
 import json
+from datetime import timedelta
+
+from django.utils import timezone
 
 from . import answers, engine, payload, players
-from .models import Game, Participant
+from .models import Game, Participant, Round
 from .samples import SAMPLES, sample
 from .test_engine import GameCase, P, at
 from .test_sets import GAME, QuizCase
@@ -219,6 +222,29 @@ class GameUrlTests(QuizCase):
         self.game.refresh_from_db()
         return self.send(f'/host/{self.game.pk}/command/',
                          {'name': name, 'phase': self.game.phase, 'round_no': self.game.round_no, **data})
+
+    def test_watch_settings_and_signals(self):
+        self.assertEqual((self.game.lock_on_leave, self.game.swap_numbers), (False, False))
+        self.post(f'/sets/{self.quiz_set.pk}/launch/', {'lock_on_leave': 'on', 'swap_numbers': 'on'})
+        self.game = Game.objects.latest('pk')
+        self.base = f'/g/{self.game.code}/'
+        self.assertContains(self.phones[0].get(f'/{self.game.code}', HTTP_HOST=GAME), '"lock": true')
+        self.assertContains(self.get(f'/host/{self.game.pk}/'), 'name="lock_on_leave"')
+        for i, name in enumerate(('Аня', 'Лев')):
+            self.phone(i, 'join', name=name)
+        self.command('start')
+        Round.objects.filter(game=self.game, no=1).update(opens_at=timezone.now() - timedelta(seconds=3))
+        leave = {'kind': 'leave', 'key': 'k', 'round_no': 1}
+        # Прежняя вкладка скрыта, потому что открыли новую
+        self.assertEqual(self.phone(0, 'signal', **{**leave, 'tab': 'old'}), {'locked': False})
+        self.assertEqual(self.phone(0, 'signal', **leave), {'locked': True})
+        self.assertIn('error', self.phone(0, 'signal', kind='x'))
+        anna, lev = self.command('open_entry').json()['people']
+        self.assertEqual((anna['locked'], lev['locked']), (True, False))
+        self.assertFalse(self.command('unlock', participant=anna['id']).json()['people'][0]['locked'])
+        self.phone(0, 'signal', **{**leave, 'key': 'k2'})
+        self.assertFalse(self.command('unlock').json()['people'][0]['locked'])
+        self.assertEqual(self.command('unlock', participant='x').status_code, 400)
 
     def test_whole_game(self):
         for path in (f'/{self.game.code}', f'/{self.game.code.lower()}/', f'/screen/{self.game.screen_token}/', f'/host/{self.game.pk}/'):

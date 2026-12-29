@@ -714,6 +714,162 @@ if (!part || part === 'game') {
     assert.deepEqual(panel.errors, []);
   });
 
+  test('вариантов от двух до восьми: редактор, телефон, общий экран', async () => {
+    const page = await host(), eight = ['12', '18', '$\\frac{3}{8}$', '36', 'Невозможно определить', '54', '72', '96'];
+    await newSet(page, 'Восемь вариантов');
+    await text(page).fill('Чему равна площадь прямоугольника со сторонами 6 и 9?');
+    for (const [i, v] of eight.entries()) {
+      if (i > 3) await button(page, 'Добавить вариант').click();
+      await page.getByLabel('Вариант ' + 'АБВГДЕЖЗ'[i], {exact: true}).fill(v);
+    }
+    assert.equal(await button(page, 'Добавить вариант').count(), 0);
+    await pick(page, 5);
+    await save(page);
+    await status(page, /Сохранён/);
+    await shot(page, 'eight-editor');
+    await page.reload();
+    assert.equal(await page.getByLabel('Вариант З', {exact: true}).inputValue(), '96');
+    // С картинкой, широкой и высокой, общий экран тоже вмещает все восемь
+    for (const [i, size] of [[1600, 700], [700, 900]].entries()) {
+      await choose(page, file(`${i}.png`, png(...size)));
+      await page.waitForFunction(r => Math.abs(parseFloat(document.querySelector('.scr img')?.style.getPropertyValue('--r')) - r) < .01, size[0] / size[1]);
+      await shot(page, 'eight-image-' + i);
+      assert.ok(await page.evaluate(() => {
+        const box = document.querySelector('.scr').getBoundingClientRect();
+        return [...document.querySelectorAll('.scr .an > *, .scr .num')].every(el => { const b = el.getBoundingClientRect(); return b.bottom <= box.bottom && b.right <= box.right; });
+      }), 'варианты рядом с картинкой не помещаются: ' + size);
+    }
+    await save(page);
+    await status(page, /Сохранён/);
+    await page.goto(base + '/');
+
+    const one = options => ({...Q.one, data: {options, answer: 1}});
+    const panel = page, code = await launch(panel, [{...one(eight), text: 'Чему равна площадь прямоугольника со сторонами 6 и 9?'}, one(['Да', 'Нет']), one(['1', '2', '3']), {...Q.poll, data: {options: eight.slice(0, 5)}}], 'Разное число вариантов');
+    const [anna, lev] = await Promise.all([phone(code, 'Аня'), phone(code, 'Лев', {width: 320, height: 568})]);
+    await panel.getByText('2 из 30').waitFor();
+    const popup = panel.waitForEvent('popup');
+    await panel.getByRole('link', {name: 'Общий экран'}).click();
+    const screen = await popup;
+    await screen.setViewportSize({width: 1280, height: 720});
+    const whole = async (p, selector) => assert.ok(await p.locator(selector).evaluateAll(all => all.every(el => {
+      const b = el.getBoundingClientRect();
+      return b.top >= 0 && b.bottom <= innerHeight + 1 && el.scrollHeight <= el.clientHeight + 1;
+    })), 'варианты видны целиком: ' + selector);
+    await button(panel, 'Начать').click();
+    for (const [n, count] of [8, 2, 3, 5].entries()) {
+      await anna.locator('.an > button').nth(count - 1).waitFor();
+      await screen.locator('.an > div').nth(count - 1).waitFor();
+      assert.equal(await anna.locator('.an > button').count(), count);
+      await shot(anna, 'options-' + count);
+      await shot(lev, 'options-small-' + count);
+      await shot(screen, 'options-screen-' + count);
+      for (const p of [anna, lev]) { await fits(p); await whole(p, '.an > button'); }
+      await whole(screen, '.an > div');
+      await anna.locator('.an > button').nth(count - 1).click();
+      await lev.locator('.an > button').nth(1).click();
+      await button(panel, 'Дальше').waitFor();
+      if (count === 8) { await screen.locator('.bar').nth(7).waitFor(); await whole(screen, '.bar'); await shot(screen, 'options-review'); await shot(panel, 'options-host'); }
+      await button(panel, 'Дальше').click();
+      if (n < 3) { await see(panel, 'Следующий вопрос'); await panel.waitForTimeout(700); await button(panel, 'Дальше').click(); }
+    }
+    await close([anna, lev]);
+    assert.deepEqual(panel.errors, []);
+    await panel.context().close();
+  });
+
+  // Браузер без окна не скрывает вкладки: подменяем то, что видит страница
+  const hide = (page, hidden) => page.evaluate(is => {
+    Object.defineProperty(document, 'hidden', {configurable: true, get: () => is});
+    document.dispatchEvent(new Event('visibilitychange'));
+  }, hidden);
+  const copyAll = page => page.evaluate(() => {
+    getSelection().selectAllChildren(document.querySelector('#view'));
+    const data = new DataTransfer();
+    document.querySelector('#view .q').dispatchEvent(new ClipboardEvent('copy', {clipboardData: data, bubbles: true, cancelable: true}));
+    getSelection().removeAllRanges();
+    return data.getData('text/plain');
+  });
+  const left = page => page.getByText('Вы ушли со страницы').count();
+
+  test('S145 S149 S153 S154 S159 S160: уход со страницы и копирование', async () => {
+    const panel = await host(), code = await launch(panel, [{...Q.one, text: 'Чему равно $17+x^2$ при $x=25$?', seconds: 120}, {...Q.num, seconds: 120}], 'Контроль');
+    const [anna, lev] = await Promise.all(['Аня', 'Лев'].map(name => phone(code, name)));
+    await see(anna, 'Во время вопроса не уходите со страницы');
+    await shot(anna, 'watch-lobby');
+    await panel.getByText('2 из 30').waitFor();
+    await hide(anna, true); // до вопроса уходить можно
+    await anna.waitForTimeout(1300);
+    await hide(anna, false);
+    await button(panel, 'Начать').click();
+    await button(anna, 'В 9').waitFor();
+
+    const copied = await copyAll(anna);
+    assert.ok(copied.includes('Чему равно $') && copied.includes('x^2'), copied);
+    assert.ok(!/17|=25|120|1 из 2/.test(copied), copied);
+    // Варианты тоже подменены, каждый на другое число
+    assert.deepEqual(copied.split('\n').slice(1).map((v, i) => v !== ['3', '6', '9', '27'][i]), [true, true, true, true], copied);
+    await copyAll(anna);
+    await panel.getByText('2 копирования').waitFor();
+    await button(panel, 'Изменить: Аня').click();
+    await see(panel, 'В буфер попало');
+    await shot(panel, 'watch-person');
+    await panel.locator('[data-do=shut-person]').click();
+
+    // Обрыв связи и короткий уход
+    await lev.context().setOffline(true);
+    await lev.waitForTimeout(2500);
+    await lev.context().setOffline(false);
+    await hide(lev, true);
+    await lev.waitForTimeout(400);
+    await hide(lev, false);
+    await lev.waitForTimeout(900);
+    assert.equal(await left(lev), 0);
+
+    await hide(lev, true);
+    await button(panel, 'Разблокировать: Лев').waitFor();
+    await hide(lev, false);
+    await see(lev, 'Вы ушли со страницы');
+    assert.equal(await lev.getByText('Чему равно').count(), 0);
+    await fits(lev);
+    await shot(lev, 'watch-locked');
+    await shot(panel, 'watch-host');
+    await lev.reload();
+    await see(lev, 'Вы ушли со страницы');
+    await lev.context().setOffline(true);
+    await button(panel, 'Разблокировать: Лев').click();
+    await lev.waitForTimeout(1200);
+    assert.equal(await left(lev), 1);
+    await lev.context().setOffline(false);
+    await button(lev, 'В 9').waitFor();
+
+    // Обновление страницы — не уход, закрытая вкладка — уход
+    await lev.reload();
+    await button(lev, 'В 9').waitFor();
+    await lev.waitForTimeout(500);
+    assert.equal(await left(lev), 0);
+    await lev.goto('about:blank');
+    await lev.waitForTimeout(1300);
+    await lev.goto(`${base}/${code}`);
+    await see(lev, 'Вы ушли со страницы');
+    await hide(anna, true);
+    await button(panel, 'Разблокировать всех').click();
+    await button(lev, 'В 9').click();
+    await hide(anna, false);
+    await button(anna, 'В 9').click();
+    await see(panel, 'Верно 2 из 2');
+    await hide(anna, true); // на разборе уходить можно
+    await anna.waitForTimeout(1300);
+    await hide(anna, false);
+    await see(panel, '2 копирования, 1 уход');
+    await button(panel, 'Завершить игру').click();
+    await button(panel, 'Завершить').click();
+    await panel.getByText('Аня: 2 копирования, 1 уход').click();
+    await shot(panel, 'watch-results');
+    await close([anna, lev]);
+    assert.deepEqual(panel.errors, []);
+    await panel.context().close();
+  });
+
   test('быстрые и поздние нажатия на пульте', async () => {
     const panel = await host(), code = await launch(panel, [Q.tf, {...Q.one, seconds: 6}, Q.num], 'Быстрые нажатия');
     const [anna, lev] = await Promise.all(['Аня', 'Лев', 'Мариам', 'Нарек'].map(name => phone(code, name)));

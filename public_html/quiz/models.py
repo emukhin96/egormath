@@ -114,6 +114,9 @@ class Game(models.Model):
     phase = models.CharField(max_length=9, choices=Phase.choices, default=Phase.LOBBY)
     round_no = models.PositiveSmallIntegerField(default=0)
     entry_open = models.BooleanField(default=True)
+    # Контроль (quiz/watch.py): выбирают при запуске
+    lock_on_leave = models.BooleanField(default=True)
+    swap_numbers = models.BooleanField(default=True)
     created_at = models.DateTimeField(auto_now_add=True)
     phase_at = models.DateTimeField(auto_now_add=True)
     # Последняя команда ведущего (S58) и последний признак связи с ним (S48)
@@ -166,6 +169,8 @@ class Participant(models.Model):
     score = models.PositiveIntegerField(default=0)
     prev_score = models.PositiveIntegerField(default=0)
     streak = models.PositiveSmallIntegerField(default=0)
+    # Раунд, закрытый для участника после ухода со страницы; 0 — такого нет
+    locked_round = models.PositiveSmallIntegerField(default=0)
 
     class Meta:
         verbose_name = 'Участник'
@@ -194,3 +199,24 @@ class Answer(models.Model):
 
     class Meta:
         constraints = [models.UniqueConstraint(fields=['round', 'participant'], name='quiz_one_answer')]
+
+
+class Signal(models.Model):
+    """Копирование текста вопроса или уход со страницы (quiz/watch.py).
+    ``swapped`` — что попало в буфер вместо ``text`` при подмене чисел."""
+
+    class Kind(models.TextChoices):
+        COPY = 'copy', 'Копирование'
+        LEAVE = 'leave', 'Уход со страницы'
+
+    participant = models.ForeignKey(Participant, on_delete=models.CASCADE, related_name='signals')
+    round = models.ForeignKey(Round, on_delete=models.CASCADE, related_name='signals')
+    kind = models.CharField(max_length=5, choices=Kind.choices)
+    key = models.CharField(max_length=36)
+    at = models.DateTimeField()
+    text = models.TextField(blank=True)
+    swapped = models.TextField(blank=True)
+
+    class Meta:
+        ordering = ['at', 'pk']
+        constraints = [models.UniqueConstraint(fields=['participant', 'key'], name='quiz_signal_key')]

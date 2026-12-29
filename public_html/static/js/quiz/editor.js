@@ -48,11 +48,14 @@
     `<label>${label}<input class="in" data-f="number" inputmode="decimal" maxlength="60" autocomplete="off" placeholder="${place}" value="${esc(d.number)}"></label>`;
   const pressed = (name, items, value) => `<div class="seg">${Object.entries(items).map(([k, label]) =>
     `<button class="btn" data-set="${name}" data-value="${k}" aria-pressed="${k === String(value)}">${label}</button>`).join('')}</div>`;
+  /* Лишние строки можно не заполнять: на экраны попадают только заполненные */
+  const variants = (d, field, ...more) => rows(d, field, 'Вариант', ...more) + (d[field].length < Draft.MAX_OPTIONS
+    ? `<div><button class="btn o" data-do="add-option" data-list="${field}">Добавить вариант</button></div>` : '');
   function rows(d, field, label, mark, answer, letters) {
     return `<div class="rows" role="group" aria-label="${label}">${d[field].map((text, i) => {
       const name = letters ? D.LETTERS[i] ?? i + 1 : i + 1;
-      return `<div class="op ${mark ? '' : 'nm'}"><b class="${letters ? 'a' + i % 4 : 'ink'}">${name}</b>
-        <input class="in" data-f="${field}" data-i="${i}" data-tex maxlength="200" autocomplete="off" aria-label="${label} ${name}" value="${esc(text)}">
+      return `<div class="op ${mark ? '' : 'nm'}"><b class="${letters ? 'a' + i : 'ink'}">${name}</b>
+        <input class="in" data-f="${field}" data-i="${i}" data-tex maxlength="200" autocomplete="off" aria-label="${label} ${name}" ${label === 'Вариант' && i > 1 ? 'placeholder="Необязательно"' : ''} value="${esc(text)}">
         ${mark ? `<label><input type="radio" name="answer" data-pick="${answer}" value="${i}" ${d[answer] === i ? 'checked' : ''}>${mark}</label>` : ''}</div>`;
     }).join('')}</div>`;
   }
@@ -71,12 +74,12 @@
     mask: d => `<div><label>Верный ответ<input class="in" data-f="answer" data-tex maxlength="300" autocomplete="off" placeholder="$x=2$" value="${esc(d.answer)}"></label>
         <button class="btn o" data-do="draft-mask">Создать маску</button></div>${maskArea(d)}`,
     tf: d => `<div><p class="lab">Верный ответ</p>${pressed('truth', {0: 'Верно', 1: 'Неверно'}, d.truth)}</div>`,
-    one: d => rows(d, 'options', 'Вариант', 'верный', 'choice', true),
-    poll: d => rows(d, 'options', 'Вариант', '', '', true),
+    one: d => variants(d, 'options', 'верный', 'choice', true),
+    poll: d => variants(d, 'options', '', '', true),
     num: d => orMask(d, number(d, 'Верный ответ', '12,5 или 1/2')),
     word: d => orMask(d, `<label>Верный ответ<input class="in" data-f="word" maxlength="200" autocomplete="off" placeholder="Пифагор" value="${esc(d.word)}"></label>
       <p class="s">Другие верные записи добавьте через |</p>`),
-    list: d => orMask(d, rows(d, 'items', 'Вариант', 'верный', 'item')),
+    list: d => orMask(d, variants(d, 'items', 'верный', 'item')),
     near: d => number(d, 'Верный ответ', '604 800'),
     err: d => rows(d, 'steps', 'Строка', 'ошибка', 'wrong'),
     hint: d => rows(d, 'hints', 'Подсказка') + orMask(d, number(d, 'Верный ответ', '36')),
@@ -497,6 +500,7 @@
     save, 'draft-mask': draftMask, 'add-mask': addMask, 'drop-mask': dropMask, 'old-mask'() { putMask(cur().before); }, formula: openFormula, insert: insertFormula, 'no-image': dropImage,
     cancel() { const {target} = cut; closeFormula(); target.focus(); },
     add() { S.drafts.push(Draft.blank('one')); S.cur = S.drafts.length - 1; S.removed = null; edited(); $('#form [data-f=text]').focus(); },
+    'add-option'({dataset: {list}}) { cur()[list].push(''); paint(); $(`#form [data-f=${list}][data-i="${cur()[list].length - 1}"]`).focus(); },
     up() { move(-1); },
     down() { move(1); },
     remove() {

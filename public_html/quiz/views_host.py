@@ -13,7 +13,7 @@ from django.views.decorators.http import require_GET, require_POST
 from accounts.decorators import teacher_required
 from livefile import files as livefiles
 
-from . import engine, images, kinds, masks, payload, players, sets
+from . import engine, images, kinds, masks, payload, players, sets, watch
 from .condition import find
 from .models import ONLINE_FOR, Game, Kind, Participant, Question, QuizImage, QuizSet
 
@@ -223,7 +223,8 @@ def launch(request, pk):
     mode = request.POST.get('scoring')
     try:
         game = engine.create_game(quiz_set, Game.Invite.SHARED,
-                                  mode if mode in Game.Scoring.values else Game.Scoring.SPEED)
+                                  mode if mode in Game.Scoring.values else Game.Scoring.SPEED,
+                                  lock_on_leave='lock_on_leave' in request.POST, swap_numbers='swap_numbers' in request.POST)
     except engine.NotReady:
         return redirect('set_edit', pk)
     return redirect('host', game.pk)
@@ -273,6 +274,9 @@ def host_command(request, pk):
                 players.rename(participant, data.get('to'), now)
             except players.JoinError as error:
                 return JsonResponse({**payload.host(game, now), 'refusal': error.code})
+        elif data.get('name') == 'unlock':
+            # Без номера — всем сразу
+            watch.unlock(pk, None if data.get('participant') is None else _pk(data['participant']))
         else:
             engine.command(pk, data.get('name'), data.get('phase'), data.get('round_no'), now)
     except ValueError:

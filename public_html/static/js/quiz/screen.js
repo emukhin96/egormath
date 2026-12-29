@@ -33,7 +33,7 @@
       const most = Math.max(1, ...r.counts), tf = q.kind === 'tf';
       const title = a.answer == null ? tx(q.text) : (tf ? '' : D.LETTERS[a.answer] + ': ') + V.right(q, a);
       const bars = q.options.map((o, i) => `<div class="bar ${a.answer != null && i !== a.answer ? 'dim' : ''}"><b>${tf ? o : D.LETTERS[i]}</b><i class="a${tf ? (i ? 0 : 2) : i}" style="width:${r.counts[i] / most * 100}%"></i><span>${r.counts[i]}</span></div>`).join('');
-      return top(title, a.explanation) + (q.image ? `<div class="pb h"><div class="pic">${D.picture(q.image)}</div><div class="bars">${bars}</div></div>` : `<div class="mt">${bars}</div>`);
+      return top(title, a.explanation) + (q.image ? `<div class="pb h"><div class="pic">${D.picture(q.image)}</div><div class="bars ${q.options.length > 4 ? 'many' : ''}">${bars}</div></div>` : `<div class="mt bars ${q.options.length > 4 ? 'many' : ''}">${bars}</div>`);
     },
   };
 

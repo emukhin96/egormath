@@ -154,5 +154,6 @@ def remove(participant, now):
             status=Status.REMOVED, name_key=None, seen_at=None)
         if removed:
             participant.answers.all().delete()
+            participant.signals.all().delete()
             if not engine.close_if_all_in(game, now):
                 engine.touch(game)
