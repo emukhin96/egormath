@@ -1,0 +1,261 @@
+"""Девять типов вопросов: ошибки автора, ответ участника, что видно на экранах.
+
+Вопрос здесь — словарь с полями ``kind, text, seconds, double, explanation,
+data``: таким его хранит и набор, и копия в раунде. Поля ``data``:
+
+* ``tf``   — ``answer``: 0 «Верно», 1 «Неверно»;
+* ``one``, ``err`` — ``options`` и ``answer``, номер варианта с нуля;
+* ``num``, ``near`` — ``answer``, число в записи автора («12,5», «1/2»);
+* ``est``  — ``answer``, ``label``, ``from``, ``to``, ``parts``, ``view``;
+* ``ctr``  — ``condition`` (quiz/condition.py) и ``domain``: ``n`` или ``z``;
+* ``hint`` — ``hints`` и ``answer``;
+* ``poll`` — ``options``.
+
+Ответ участника хранится в JSON: номер варианта или целое число — как int,
+остальные числа — строкой точной дроби («25/2»).
+"""
+from fractions import Fraction
+
+from .condition import ConditionError, find, matches, parse_number
+from .models import Kind
+
+# Типы, у которых ответ бывает верным и неверным; только они меняют серию
+EXACT = {Kind.TRUE_FALSE, Kind.ONE, Kind.NUMBER, Kind.ERROR, Kind.COUNTER, Kind.HINTS}
+CHOICE = {Kind.TRUE_FALSE, Kind.ONE, Kind.ERROR, Kind.POLL}
+TRUE_FALSE = ['Верно', 'Неверно']
+
+MAX_COUNTEREXAMPLE = 1_000_000
+MAX_TEXT = 1000
+MAX_OPTION = 200
+NEED_NUMBER = 'Введите число, например 12,5 или 1/2'
+
+
+class AnswerError(ValueError):
+    """Ответ не принят: ``not_number``, ``wrong_domain``, ``too_big``, ``bad_choice``."""
+
+    def __init__(self, code):
+        super().__init__(code)
+        self.code = code
+
+
+# --- Ошибки автора ---
+
+def errors(q):
+    """Что мешает запустить набор с этим вопросом; пустой список — готов."""
+    found = []
+    text, explanation, data = q.get('text') or '', q.get('explanation') or '', q.get('data')
+    if not str(text).strip():
+        found.append('Напишите вопрос')
+    if len(str(text)) > MAX_TEXT:
+        found.append(f'Вопрос длиннее {MAX_TEXT} знаков')
+    if len(str(explanation)) > MAX_TEXT:
+        found.append(f'Пояснение длиннее {MAX_TEXT} знаков')
+    if not _is_int(q.get('seconds')) or not 5 <= q['seconds'] <= 300:
+        found.append('Время от 5 до 300 секунд')
+    check = _CHECKS.get(q.get('kind'))
+    if check is None:
+        return found + ['Выберите тип вопроса']
+    return found + check(data if isinstance(data, dict) else {})
+
+
+def _is_int(value):
+    return isinstance(value, int) and not isinstance(value, bool)
+
+
+def _items(data, key):
+    items = data.get(key)
+    if not isinstance(items, list):
+        return []
+    return [item if isinstance(item, str) else '' for item in items]
+
+
+def _number(data, key='answer'):
+    value = data.get(key)
+    return None if value is None or isinstance(value, bool) else parse_number(value)
+
+
+def _check_items(items, few, limit, many, blank, long):
+    if len(items) < 2:
+        return [few]
+    found = []
+    if len(items) > limit:
+        found.append(many)
+    if any(not item.strip() for item in items):
+        found.append(blank)
+    if any(len(item) > MAX_OPTION for item in items):
+        found.append(long)
+    return found
+
+
+def _check_options(data):
+    return _check_items(_items(data, 'options'), 'Нужны хотя бы два варианта', 4, 'Не больше 4 вариантов',
+                        'Заполните пустые варианты', f'Вариант длиннее {MAX_OPTION} знаков')
+
+
+def _check_choice(data, count, message):
+    answer = data.get('answer')
+    return [] if _is_int(answer) and 0 <= answer < count else [message]
+
+
+def _check_one(data):
+    return _check_options(data) + _check_choice(data, len(_items(data, 'options')), 'Отметьте верный вариант')
+
+
+def _check_error(data):
+    lines = _items(data, 'options')
+    return (_check_items(lines, 'Нужны хотя бы две строки', 6, 'Не больше 6 строк',
+                         'Заполните пустые строки', f'Строка длиннее {MAX_OPTION} знаков')
+            + _check_choice(data, len(lines), 'Отметьте строку с ошибкой'))
+
+
+def _check_number(data):
+    return [NEED_NUMBER] if _number(data) is None else []
+
+
+def _check_estimate(data):
+    found = _check_number(data)
+    start, end, answer = _number(data, 'from'), _number(data, 'to'), _number(data)
+    if start is None or end is None:
+        found.append('Введите концы шкалы')
+    elif start >= end:
+        found.append('Конец шкалы должен быть больше начала')
+    elif answer is not None and not start <= answer <= end:
+        found.append('Верное значение должно лежать на шкале')
+    if not _is_int(data.get('parts')) or not 2 <= data['parts'] <= 20:
+        found.append('Частей шкалы от 2 до 20')
+    if data.get('view') not in ('line', 'glass'):
+        found.append('Выберите ползунок или стакан')
+    return found
+
+
+def _check_counter(data):
+    if data.get('domain') not in ('n', 'z'):
+        return ['Выберите натуральные или целые числа']
+    try:
+        numbers = find(str(data.get('condition') or ''), data['domain'])
+    except ConditionError:
+        return ['Исправьте условие']
+    if not any(abs(n) <= MAX_COUNTEREXAMPLE for n in numbers):
+        return ['До 2000 ничего не подошло']
+    return []
+
+
+def _check_hints(data):
+    return (_check_items(_items(data, 'hints'), 'Нужны хотя бы две подсказки', 5, 'Не больше 5 подсказок',
+                         'Заполните пустые подсказки', f'Подсказка длиннее {MAX_OPTION} знаков')
+            + _check_number(data))
+
+
+_CHECKS = {
+    Kind.TRUE_FALSE: lambda data: _check_choice(data, 2, 'Отметьте верный вариант'),
+    Kind.ONE: _check_one,
+    Kind.NUMBER: _check_number,
+    Kind.NEAREST: _check_number,
+    Kind.ESTIMATE: _check_estimate,
+    Kind.ERROR: _check_error,
+    Kind.COUNTER: _check_counter,
+    Kind.HINTS: _check_hints,
+    Kind.POLL: _check_options,
+}
+
+
+# --- Ответ участника ---
+
+def options(q):
+    return TRUE_FALSE if q['kind'] == Kind.TRUE_FALSE else q['data']['options']
+
+
+def clean_answer(q, raw):
+    """Ответ с телефона → значение для ``Answer.value`` или ``AnswerError``."""
+    kind, data = q['kind'], q['data']
+    if kind in CHOICE:
+        if not _is_int(raw) or not 0 <= raw < len(options(q)):
+            raise AnswerError('bad_choice')
+        return raw
+    if kind == Kind.ESTIMATE and isinstance(raw, float):
+        # Ползунок присылает число JS; мелкое пришло бы как 1e-05
+        raw = f'{raw:.9f}'
+    number = None if raw is None or isinstance(raw, bool) else parse_number(raw)
+    if number is None:
+        raise AnswerError('not_number')
+    if kind == Kind.COUNTER:
+        if number.denominator != 1 or (data['domain'] == 'n' and number < 1):
+            raise AnswerError('wrong_domain')
+        if abs(number) > MAX_COUNTEREXAMPLE:
+            raise AnswerError('too_big')
+        return int(number)
+    if kind == Kind.ESTIMATE and not _number(data, 'from') <= number <= _number(data, 'to'):
+        raise AnswerError('bad_choice')
+    return str(number)
+
+
+def is_correct(q, value):
+    """``None`` у «Ближе всех», прикидки и опроса: верных и неверных там нет."""
+    if q['kind'] not in EXACT:
+        return None
+    if q['kind'] in CHOICE:
+        return value == q['data']['answer']
+    if q['kind'] == Kind.COUNTER:
+        return matches(q['data']['condition'], value)
+    return Fraction(value) == _number(q['data'])
+
+
+def deviation(q, value):
+    """Отклонение от точного значения — «Ближе всех» и прикидка."""
+    return abs(Fraction(value) - _number(q['data']))
+
+
+def scale(q):
+    """Длина шкалы прикидки."""
+    return _number(q['data'], 'to') - _number(q['data'], 'from')
+
+
+# --- Что видно на экранах ---
+
+def price(q, opened):
+    """Цена верного ответа, когда открыто ``opened`` подсказок: от 1000 до 400."""
+    last = len(q['data']['hints']) - 1
+    return _round(1000 - Fraction(600 * (opened - 1), last))
+
+
+def _round(x):
+    """Округление половины вверх, как ``Math.round`` в прототипе."""
+    return int((x + Fraction(1, 2)) // 1)
+
+
+def public(q, opened):
+    """Вопрос для телефона и общего экрана до разбора. Только перечисленные
+    поля: верный ответ, пояснение, подпись точного значения, условие и
+    закрытые подсказки сюда не попадают."""
+    kind, data = q['kind'], q['data']
+    shown = {'kind': kind, 'text': q['text'], 'seconds': q['seconds'], 'double': q['double']}
+    if kind in CHOICE:
+        shown['options'] = options(q)
+    elif kind == Kind.ESTIMATE:
+        shown.update({'from': float(_number(data, 'from')), 'to': float(_number(data, 'to')),
+                      'parts': data['parts'], 'view': data['view']})
+    elif kind == Kind.COUNTER:
+        shown['domain'] = data['domain']
+    elif kind == Kind.HINTS:
+        shown.update(hints=data['hints'][:opened], hints_total=len(data['hints']),
+                     price=price(q, opened) * (2 if q['double'] else 1))
+    return shown
+
+
+def reveal(q):
+    """Что экраны получают на разборе в дополнение к ``public``."""
+    kind, data = q['kind'], q['data']
+    if kind == Kind.POLL:
+        answer = None
+    elif kind in CHOICE:
+        answer = data['answer']
+    elif kind == Kind.COUNTER:
+        answer = find(data['condition'], data['domain'], 1)[0]
+    else:
+        answer = float(_number(data))
+    shown = {'answer': answer, 'explanation': q['explanation']}
+    if kind == Kind.ESTIMATE:
+        shown['label'] = data.get('label') or ''
+    if kind == Kind.HINTS:
+        shown['hints'] = data['hints']
+    return shown
