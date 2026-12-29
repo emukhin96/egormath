@@ -142,6 +142,8 @@ class Round(models.Model):
     closes_at = models.DateTimeField(null=True, blank=True)
     closed_at = models.DateTimeField(null=True, blank=True)
     voided = models.BooleanField(default=False)
+    # Ведущий пропустил вопрос: в итоги он не входит, но игра шла дальше
+    skipped = models.BooleanField(default=False)
 
     class Meta:
         ordering = ['no']

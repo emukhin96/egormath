@@ -112,7 +112,7 @@ def _summary(game, participant):
     right = {pk for pk, answer in given.items() if answer.correct}
     return {
         'right': sum(r.pk in right for r in exact), 'total': len(exact),
-        'voided': next(iter(game.rounds.filter(voided=True).values_list('no', flat=True)), None),
+        'voided': next(iter(game.rounds.filter(voided=True, skipped=False).values_list('no', flat=True)), None),
         'mistakes': [{'question': kinds.public(r.snapshot, 0), 'answer': _answer(r.snapshot),
                       'value': kinds.display(r.snapshot, given[r.pk].value) if r.pk in given else None} for r in exact if r.pk not in right],
     }
@@ -186,7 +186,7 @@ def _review(rnd, people):
 # --- Пульт ---
 
 def host(game, now):
-    state, rnd, following = _common(game, now)
+    state, rnd, _ = _common(game, now)
     people = _people(game)
     given = {a.participant_id: a for a in rnd.answers.all()} if game.phase in (P.QUESTION, P.REVIEW) else {}
     signals = _signals(game)
@@ -198,12 +198,13 @@ def host(game, now):
     if game.phase == P.QUESTION:
         # Ведущий видит ответ сразу, поэтому пульт участникам не показывают
         state['answer'] = _answer(rnd.snapshot)
-    elif game.phase == P.TABLE:
-        q = following.snapshot
-        # Ответ и решение следующего вопроса ведущий читает заранее
-        state['next'] = {'question': _question(following, 0), 'answer': _answer(q), 'label': Kind(q['kind']).label, 'seconds': q['seconds'], 'double': q['double']}
     elif game.phase == P.FINISHED:
         state['shares'] = _shares(game, len(people))
+    if following := engine.upcoming(game):
+        q = following.snapshot
+        # Ответ и решение следующего вопроса ведущий читает заранее
+        state['next'] = {'no': following.no, 'question': _question(following, 0), 'answer': _answer(q),
+                         'label': Kind(q['kind']).label, 'seconds': q['seconds'], 'double': q['double']}
     return state
 
 

@@ -3,7 +3,7 @@
    одно и то же в разном масштабе. */
 :root {
   color-scheme: light;
-  --ink: #22303a; --ap: #b9cedb; --pale: #e3edf3; --red: #9b3b4b; --blue: #2f5d8c;
+  --ink: #22303a; --ap: #cde3f6; --pale: #edf5fc; --red: #9b3b4b; --blue: #2f5d8c;
   --green: #3a6b56; --plum: #69508a; --ochre: #7a5518; --teal: #1d6b74; --slate: #4b5a68; --rust: #8c4a2f; --mute: #56636d; --line: #dde1e4;
   --d: 700 1em/1.12 "Geologica", sans-serif;
   --ML__static-fonts: true;
@@ -264,6 +264,11 @@ body:has(.phone) { overscroll-behavior: none; }
 .task img { display: block; max-width: 100%; max-height: 240px; margin: 8px 0; }
 .opts { margin: 8px 0; padding: 0; list-style: none; display: grid; gap: 6px; }
 ol.opts { padding-left: 1.4em; list-style: decimal; }
+/* Время следующего вопроса */
+.timing { display: flex; align-items: center; gap: 10px; margin: 6px 0; }
+.timing .btn { width: 46px; padding: 0; font-size: 22px; }
+.timing b { min-width: 62px; text-align: center; font: var(--d); font-size: 20px; }
+
 /* Записи контроля */
 .seen { white-space: normal; }
 .sig { list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 12px; max-height: 36svh; overflow-y: auto; }

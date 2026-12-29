@@ -5,7 +5,7 @@
   const T = window.QuizText, D = window.QuizDraw, V = window.QuizView, Net = window.QuizNet;
   const tx = T.render, esc = T.esc, $ = s => document.querySelector(s), box = $('#view');
   const config = JSON.parse($('#config').textContent);
-  let state = null, net = null, copied = false;
+  let state = null, net = null, copied = false, firstOpen = false;
   // Что нарисовано: нажатие относится к тому, что ведущий видел
   let drawn = null, pressed = false, running = 0, calm = 0, queue = Promise.resolve();
   const ENDED = ['finished', 'cancelled'];
@@ -43,21 +43,27 @@
   function lobby(s) {
     return `<p class="mid">${esc(config.link.split('://')[1])}</p>${links()}<p class="mid gap">${s.people.length} из 30</p>${list(s, removal)}
       <div class="btns">${button('start', 'Начать', '', !s.can_start)}${door(s)}<button class="btn x" id="ask-cancel" data-ask="cancel">Отменить игру</button></div>
-      ${s.can_start ? '' : '<p>Нужны два участника</p>'}`;
+      ${s.can_start ? '' : '<p>Нужны два участника</p>'}
+      <details id="first" ${firstOpen ? 'open' : ''}><summary>Первый вопрос</summary>${upcoming(s)}${s.next.no < s.rounds ? `<div class="btns">${skip}</div>` : ''}</details>`;
   }
   function question(s) {
     const q = s.question;
     return `<div class="row"><span>${s.round_no} из ${s.rounds}</span><span class="mid" data-left></span></div>${task(q, s.answer)}${list(s, p => given(p, q))}
-      <div class="btns">${button('close', 'Закрыть приём')}${s.people.filter(p => p.locked).length > 1 ? '<button class="btn o" id="unlock-all" data-unlock="">Разблокировать всех</button>' : ''}${ends}</div>`;
+      <div class="btns">${button('close', 'Закрыть приём')}${s.people.filter(p => p.locked).length > 1 ? '<button class="btn o" id="unlock-all" data-unlock="">Разблокировать всех</button>' : ''}${skip}${ends}</div>`;
   }
   function review(s) {
     const q = s.question, right = s.people.filter(p => p.correct).length;
     const title = V.exact(q) ? `Верно ${right} из ${s.people.length}` : q.kind === 'poll' ? 'Опрос' : `Ответили ${s.people.filter(p => p.answered).length} из ${s.people.length}`;
     return `<p class="mid">${title}</p>${task(q, s.answer)}${list(s, p => p.answered ? given(p, q) + (V.exact(q) || q.kind === 'poll' ? '' : ` <b>+${p.points}</b>`) : '–')}
-      <div class="btns">${button('next', 'Дальше')}${ends}</div>`;
+      ${s.next ? `<p class="mid gap">Следующий вопрос</p>${upcoming(s)}` : ''}<div class="btns">${button('next', 'Дальше')}${s.next ? skip : ''}${ends}</div>`;
   }
-  const table = s => `<p class="mid">Следующий вопрос</p>
-    <p class="s">${s.next.label}, ${s.next.seconds} с${s.next.double ? ', очки вдвое' : ''}</p>${task(s.next.question, s.next.answer)}<div class="btns">${button('next', 'Дальше')}${ends}</div>`;
+  /* Следующий вопрос: время и пропуск меняют до его открытия */
+  const SECONDS = [5, 10, 15, 20, 25, 30, 40, 45, 60, 90, 120, 180, 240, 300];
+  const near = (now, way) => way > 0 ? SECONDS.find(n => n > now) : [...SECONDS].reverse().find(n => n < now);
+  const timing = n => `<div class="timing"><button class="btn o" id="time-less" data-time="-1" aria-label="Меньше времени" ${near(n.seconds, -1) ? '' : 'disabled'}>−</button><b role="status">${n.seconds} с</b><button class="btn o" id="time-more" data-time="1" aria-label="Больше времени" ${near(n.seconds, 1) ? '' : 'disabled'}>+</button></div>`;
+  const skip = '<button class="btn o" id="ask-skip" data-ask="skip">Пропустить вопрос</button>';
+  const upcoming = s => `<p class="s">${s.next.label}${s.next.double ? ', очки вдвое' : ''}</p>${timing(s.next)}${task(s.next.question, s.next.answer)}`;
+  const table = s => `<p class="mid">Следующий вопрос</p>${upcoming(s)}<div class="btns">${button('next', 'Дальше')}${skip}${ends}</div>`;
   const again = () => config.set ? '<div class="btns"><button class="btn" data-do="again">Запустить ещё раз</button></div>' : '';
   const results = s => `<p class="mid">Итоги</p>${s.shares.length ? `<p>Доля верных ответов</p><ul class="pl one">${s.shares.map(r =>
     `<li><span>${tx(r.text)}</span><span>${r.share}%</span></li>`).join('')}</ul>` : ''}${watched(s)}${again()}`;
@@ -122,9 +128,12 @@
 
   /* Действие, которое не вернуть, подтверждают */
   const ASK = {
+    skip: () => ['Пропустить вопрос?', (state.phase === 'question' ? 'Ответы на него исчезнут. ' : '') + ((state.next?.no ?? state.round_no) < state.rounds ? 'Вернуться к нему будет нельзя.' : 'Он последний, игра закончится.'), 'Пропустить'],
     finish: () => ['Завершить игру?', state.phase === 'question' ? `Вопрос ${state.round_no} не будет засчитан` : 'Вернуться в игру будет нельзя', 'Завершить'],
     cancel: () => ['Отменить игру?', 'Ссылка перестанет работать', 'Отменить игру'],
   };
+  /* Пропускают именно тот вопрос, о котором спросили */
+  const moved = () => { const {phase, round_no: no} = state; return s => s.phase !== phase || s.round_no !== no; };
   const DONE = {finish: s => ENDED.includes(s.phase), cancel: s => s.phase !== 'lobby'};
   let asking = null;
   function ask(words, done, action) {
@@ -191,14 +200,23 @@
     pressed = false;
     const hit = e.target.closest('button');
     if (!hit || hit.disabled || hit.ariaDisabled === 'true' || !state) return;
-    const {command: name, ask: question, remove: gone, person: id, unlock: whom, do: action} = hit.dataset;
+    const {command: name, ask: question, remove: gone, person: id, unlock: whom, time, do: action} = hit.dataset;
     if (name) command(name);
-    else if (question) ask(ASK[question], DONE[question], () => command(question, {}, DONE[question]));
+    else if (question) {
+      const done = DONE[question] || moved();
+      ask(ASK[question], done, () => command(question, {}, done));
+    } else if (time) {
+      // Число меняется сразу: нажимают несколько раз подряд
+      const seconds = state.next.seconds = near(state.next.seconds, +time);
+      draw();
+      command('time', {seconds});
+    }
     else if (gone) remove(+gone);
     else if (whom != null) command('unlock', whom ? {participant: +whom} : {});
     else if (id) openPerson(+id);
     else if (action) DO[action]();
   });
+  box.addEventListener('toggle', e => { if (e.target.id === 'first') firstOpen = e.target.open; }, true);
   $('#person form').addEventListener('submit', e => { e.preventDefault(); rename(); });
   document.addEventListener('pointerdown', () => { pressed = true; });
   // click приходит сразу после pointerup, на телефоне чуть позже

@@ -274,6 +274,8 @@ def host_command(request, pk):
                 players.rename(participant, data.get('to'), now)
             except players.JoinError as error:
                 return JsonResponse({**payload.host(game, now), 'refusal': error.code})
+        elif data.get('name') == 'time':
+            engine.set_time(pk, data.get('seconds'), data.get('phase'), data.get('round_no'), now)
         elif data.get('name') == 'unlock':
             # Без номера — всем сразу
             watch.unlock(pk, None if data.get('participant') is None else _pk(data['participant']))
