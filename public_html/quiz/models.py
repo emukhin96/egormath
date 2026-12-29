@@ -32,6 +32,8 @@ class QuizSet(models.Model):
     # Окно редактора, которое сохраняло последним: если ответ сервера до него
     # не дошёл, оно повторит со старой версией, и это не правка в другом окне
     editor = models.CharField(max_length=36, blank=True)
+    # Номер правки в этом окне: запоздавший старый запрос узнаётся по меньшему
+    editor_rev = models.PositiveIntegerField(default=0)
     updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:

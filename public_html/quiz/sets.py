@@ -1,10 +1,11 @@
 """Хранение наборов: создание, сохранение целиком, копия, удаление.
 
 Редактор присылает весь набор одним JSON:
-``{title, editor, questions: [{kind, text, seconds, double, explanation, data,
+``{title, editor, rev, questions: [{kind, text, seconds, double, explanation, data,
 image_token}], bad_formulas: [номера вопросов]}``. Набор с ошибками тоже
 сохраняется, но запустить его нельзя (S13).
 """
+import time
 from dataclasses import dataclass, field
 from datetime import datetime
 
@@ -17,6 +18,8 @@ MAX_QUESTIONS = 50
 # Пределы хранения, а не правила для автора: дальше запрос отклоняется целиком
 HARD_QUESTIONS = 200
 HARD_TEXT = 20_000
+# Сколько всего считать контрпримеры за одно сохранение: процесс общий с сайтом
+CHECK_SECONDS = 3
 TITLE_LENGTH = QuizSet._meta.get_field('title').max_length
 COPY_SUFFIX = ' копия'
 
@@ -50,13 +53,13 @@ def as_dict(question):
 
 def save(quiz_set, version, payload):
     """Записывает набор, если с версии ``version`` его никто не менял."""
-    title, editor, questions, bad = _parse(payload)
+    title, editor, rev, questions, bad = _parse(payload)
     images = _images(quiz_set.owner_id, questions)
-    rows, found = [], {}
+    rows, found, deadline = [], {}, time.monotonic() + CHECK_SECONDS
     # Ошибки считаем до транзакции: подбор контрпримеров бывает долгим
     for i, (question, token) in enumerate(questions):
         row = Question(quiz_set=quiz_set, order=i, image=images.get(token), **question)
-        row.problems = kinds.errors(question)
+        row.problems = kinds.errors(question, hurry=time.monotonic() > deadline)
         if i in bad:
             row.problems.append('Исправьте формулу')
         if token and token not in images:
@@ -67,12 +70,15 @@ def save(quiz_set, version, payload):
     result = SaveResult(version, errors=found, set_errors=set_errors(title, len(rows)))
     with transaction.atomic():
         current = QuizSet.objects.select_for_update().get(pk=quiz_set.pk)
-        same_window = editor and editor == current.editor
+        # Повтор из того же окна — не правка в другом, но запоздавший старый запрос
+        # не должен затереть новый текст
+        same_window = editor and editor == current.editor and rev >= current.editor_rev
         if current.version != version and not same_window:
             return SaveResult(current.version, conflict=True)
         current.questions.all().delete()
         Question.objects.bulk_create(rows)
-        current.title, current.editor, current.is_ready = title, editor, result.ready
+        current.title, current.is_ready = title, result.ready
+        current.editor, current.editor_rev = editor, rev
         current.version += 1
         current.save()
     result.version, result.saved_at = current.version, current.updated_at
@@ -92,6 +98,7 @@ def set_errors(title, count):
 
 def copy(quiz_set):
     with transaction.atomic():
+        quiz_set = QuizSet.objects.select_for_update().get(pk=quiz_set.pk)
         copied = QuizSet.objects.create(owner=quiz_set.owner, title=copy_title(quiz_set.title),
                                         is_ready=quiz_set.is_ready)
         rows = list(quiz_set.questions.all())
@@ -137,7 +144,9 @@ def _parse(payload):
         raise BadPayload('нужны списки')
     title = clean_text(payload.get('title')).strip()[:TITLE_LENGTH]
     questions = [_question(item) for item in raw]
-    return title, clean_text(payload.get('editor'))[:36], questions, [i for i in bad if isinstance(i, int)]
+    rev = payload.get('rev')
+    rev = rev if type(rev) is int and 0 <= rev < 2 ** 31 else 0
+    return title, clean_text(payload.get('editor'))[:36], rev, questions, {i for i in bad if isinstance(i, int)}
 
 
 def _question(item):
@@ -153,7 +162,7 @@ def _question(item):
         'double': item.get('double') is True,
         'explanation': clean_text(item.get('explanation')),
         'data': kinds.clean_data(kind, item.get('data'), clean_text),
-    }, token if isinstance(token, str) else None
+    }, clean_text(token) or None
 
 
 def _images(owner_id, questions):

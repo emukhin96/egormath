@@ -18,7 +18,7 @@ import math
 from fractions import Fraction
 
 from .condition import (
-    MAX_COUNTEREXAMPLE, ConditionError, ConditionTooHard, TooBig, find, matches, parse_number,
+    MAX_COUNTEREXAMPLE, ConditionBusy, ConditionError, ConditionTooHard, TooBig, find, matches, parse_number,
 )
 from .models import Kind
 
@@ -72,8 +72,9 @@ def clean_data(kind, data, clean_text):
 
 # --- Ошибки автора ---
 
-def errors(q):
-    """Что мешает запустить набор с этим вопросом; пустой список — готов."""
+def errors(q, hurry=False):
+    """Что мешает запустить набор с этим вопросом; пустой список — готов.
+    ``hurry`` — новых подборов контрпримеров уже не начинать."""
     found = []
     text, explanation, data = q.get('text') or '', q.get('explanation') or '', q.get('data')
     if not str(text).strip():
@@ -88,7 +89,8 @@ def errors(q):
     check = _CHECKS.get(kind) if isinstance(kind, str) else None
     if check is None:
         return found + ['Выберите тип вопроса']
-    return found + check(data if isinstance(data, dict) else {})
+    data = data if isinstance(data, dict) else {}
+    return found + (check_counter(data, hurry) if kind == Kind.COUNTER else check(data))
 
 
 def _is_int(value):
@@ -164,11 +166,13 @@ def _check_estimate(data):
     return found
 
 
-def check_counter(data):
+def check_counter(data, hurry=False):
     if data.get('domain') not in ('n', 'z'):
         return ['Выберите натуральные или целые числа']
     try:
-        numbers = find(str(data.get('condition') or ''), data['domain'])
+        numbers = find(str(data.get('condition') or ''), data['domain'], cached_only=hurry)
+    except ConditionBusy:
+        return ['Условие проверить не успели, сохраните ещё раз']
     except ConditionTooHard:
         return ['Условие слишком сложное, упростите его']
     except ConditionError:

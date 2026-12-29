@@ -274,6 +274,50 @@ if (!part || part === 'editor') {
     assert.equal(await page.getByLabel('Вариант А', {exact: true}).inputValue(), '$\\frac12$');
   });
 
+  test('формула попадает туда, откуда её открыли', async () => {
+    const page = await host();
+    await newSet(page, 'Место формулы');
+    const option = page.getByLabel('Вариант А', {exact: true});
+    await option.fill('Один длинный вариант ответа');
+    await text(page).fill('Чему равно $x^2$?');
+    await text(page).evaluate(e => e.setSelectionRange(13, 13));
+    await button(page, 'Формула').click();
+    const math = page.locator('math-field');
+    await math.waitFor();
+    assert.equal(await text(page).evaluate(e => e.readOnly), true);
+    await option.click();
+    await math.evaluate(e => { e.value = 'y'; });
+    await button(page, 'Вставить').click();
+    assert.equal(await option.inputValue(), 'Один длинный вариант ответа');
+    assert.equal(await text(page).inputValue(), 'Чему равно $y$?');
+    assert.equal(await text(page).evaluate(e => e.readOnly), false);
+  });
+
+  test('копия из окна ждёт картинку, вход для условия устарел без разметки', async () => {
+    const page = await host();
+    await simple(page, 'Копия с картинкой');
+    await save(page);
+    await status(page, /Сохранён/);
+    const second = await page.context().newPage();
+    await second.goto(page.url());
+    await text(second).fill('Другое');
+    await save(second);
+    await status(second, /Сохранён/);
+    await text(page).fill('Моё');
+    await page.route('**/save/', async route => { await new Promise(r => setTimeout(r, 400)); await route.continue(); });
+    await page.route('**/img/', async route => { await new Promise(r => setTimeout(r, 1500)); await route.continue(); }, {times: 1});
+    await save(page);
+    await choose(page, file('late.png', png(800, 600)));
+    await button(page, 'Сохранить мои как копию').click();
+    await page.waitForFunction(() => document.querySelector('#title')?.value === 'Копия с картинкой копия');
+    await page.locator('.scr img').waitFor();
+    await button(page, 'Контрпример').click();
+    await page.context().clearCookies({name: 'sessionid'});
+    await page.getByLabel('Число n подходит, если').fill('n > 5');
+    await page.locator('#found').getByText('Условие не проверено').waitFor();
+    assert.ok(!(await page.locator('#found').innerText()).includes('<'));
+  });
+
   test('S111 S112 S113 S117 S121: картинка загружается, заменяется, убирается', async () => {
     const page = await host();
     await simple(page, 'Картинки');
@@ -333,6 +377,21 @@ if (!part || part === 'editor') {
     await status(page, /Сохранён/);
     await page.reload();
     await page.locator('.scr img').waitFor();
+  });
+
+  test('из буфера с текстом и картинкой берётся текст', async () => {
+    const page = await host();
+    await simple(page, 'Таблица');
+    const stopped = await page.evaluate(() => {
+      const data = new DataTransfer();
+      data.items.add('12', 'text/plain');
+      data.items.add(new File(['x'], 'image.png', {type: 'image/png'}));
+      const e = new ClipboardEvent('paste', {clipboardData: data, bubbles: true, cancelable: true});
+      document.querySelector('[data-f=text]').dispatchEvent(e);
+      return e.defaultPrevented;
+    });
+    assert.equal(stopped, false);
+    assert.equal(await page.locator('progress').count(), 0);
   });
 
   test('картинка из буфера обмена', async () => {

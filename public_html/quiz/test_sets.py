@@ -1,5 +1,7 @@
 """Вход ведущего и хранение наборов: S1–S18, S20, S21."""
 import json
+import time
+from unittest.mock import patch
 
 from django.contrib.auth.models import User
 from django.test import TestCase, override_settings
@@ -170,6 +172,26 @@ class SetTests(QuizCase):
         self.assertEqual((again.conflict, again.version), (False, 3))
         self.assertTrue(sets.save(quiz_set, 1, payload | {'editor': 'other'}).conflict)
 
+    def test_late_older_save_does_not_replace_newer(self):
+        """Окно не дождалось ответа и сохранило ещё раз; первый запрос дошёл последним."""
+        quiz_set = sets.create(self.user)
+        payload = {'questions': [sample('tf')], 'editor': 'window'}
+        self.assertTrue(sets.save(quiz_set, 1, payload | {'title': 'Новое', 'rev': 7}).ready)
+        self.assertTrue(sets.save(quiz_set, 1, payload | {'title': 'Старое', 'rev': 5}).conflict)
+        quiz_set.refresh_from_db()
+        self.assertEqual((quiz_set.title, quiz_set.version), ('Новое', 2))
+
+    def test_heavy_conditions_share_one_time_limit(self):
+        questions = [sample('ctr', condition=f'простое(n^90+{i}) и n < 0') for i in range(50)]
+        quiz_set = sets.create(self.user)
+        with patch.object(sets, 'CHECK_SECONDS', 0.3):
+            started = time.monotonic()
+            result = sets.save(quiz_set, 1, {'title': 'Набор', 'questions': questions})
+            self.assertLess(time.monotonic() - started, 5)
+        self.assertEqual(len(result.errors), 50)
+        self.assertEqual(result.errors[49], ['Условие проверить не успели, сохраните ещё раз'])
+        self.assertEqual(result.errors[0], ['Условие слишком сложное, упростите его'])
+
     def test_s17_own_edits_saved_as_copy(self):
         response = self.send('/sets/new/', {'title': 'Мои правки', 'questions': [sample('tf')]})
         quiz_set = QuizSet.objects.get()
@@ -242,14 +264,15 @@ class SetTests(QuizCase):
                         good | {'questions': [sample('tf')] * 201}, good | {'bad_formulas': 5}):
             with self.subTest(str(payload)[:80]):
                 self.assertEqual(self.send(url, payload).status_code, 400)
-        response = self.client.post(url, b'\xff{', content_type='application/json', HTTP_HOST=GAME)
-        self.assertEqual(response.status_code, 400)
+        for body in (b'\xff{', b'[' * 100_000):
+            response = self.client.post(url, body, content_type='application/json', HTTP_HOST=GAME)
+            self.assertEqual(response.status_code, 400)
         odd = [sample('tf') | {'data': None}, sample('one', options='abc'), sample('num', answer={'a': 1}),
                sample('est', parts=10 ** 400), sample('tf') | {'seconds': 10 ** 9, 'text': 'a\ud800\x00b'},
-               sample('tf') | {'image_token': 5, 'explanation': None}]
+               sample('tf') | {'image_token': 'a\ud800'}, sample('tf') | {'image_token': 5, 'explanation': None}]
         response = self.send(url, good | {'questions': odd})
         self.assertEqual(response.status_code, 200, response.content)
-        self.assertEqual(sorted(response.json()['errors']), ['0', '1', '2', '3', '4', '5'][:5])
+        self.assertEqual(sorted(response.json()['errors']), ['0', '1', '2', '3', '4', '5'])
 
     def test_unknown_data_is_dropped(self):
         quiz_set = self.make(sample('tf', secret='x' * 100))

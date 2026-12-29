@@ -206,7 +206,7 @@
         const {data} = await send('/sets/condition/', {condition: d.condition, domain: d.domain});
         show(data.error || (data.numbers.length === 1 && !data.more ? 'Подходит ' : 'Подходят ')
           + data.numbers.map(T.format).join('; ') + (data.more ? ' и другие' : ''));
-      } catch (e) { show(e.message); }
+      } catch (e) { show('Условие не проверено: нет связи или вход устарел'); }
     }, wait);
   }
 
@@ -228,7 +228,7 @@
   }
 
   const whole = drafts => ({
-    version: S.version, editor: windowId, title: S.title, questions: drafts.map(Draft.payload),
+    version: S.version, editor: windowId, rev: S.rev, title: S.title, questions: drafts.map(Draft.payload),
     bad_formulas: drafts.flatMap((d, i) => Draft.badFormulas(d).length ? [i] : []),
   });
 
@@ -249,9 +249,10 @@
     const drafts = [...S.drafts], rev = S.rev;
     const {status, data} = await send(`/sets/${state.id}/save/`, whole(drafts));
     if (status !== 200) { conflict(status === 404); return false; }
-    Object.assign(S, {version: data.version, ready: data.ready, savedAt: data.saved_at, savedRev: rev, removed: null});
+    Object.assign(S, {version: data.version, ready: data.ready, savedAt: data.saved_at, savedRev: rev});
     if (rev === S.rev) {
       // Замечания относятся к отправленному тексту: если его успели поправить, они устарели
+      S.removed = null;
       S.setErrors = data.set_errors;
       drafts.forEach((d, i) => { d.problems = data.errors[i] || []; });
     }
@@ -277,7 +278,7 @@
     form.elements.csrfmiddlewaretoken.value = cookie('csrftoken') || form.elements.csrfmiddlewaretoken.value;
     form.submit();
   }
-  addEventListener('beforeunload', e => { if (dirty()) e.preventDefault(); });
+  addEventListener('beforeunload', e => { if (dirty()) { e.preventDefault(); e.returnValue = ''; } });
 
   /* --- Картинка: одна загрузка на вопрос, новый файл заменяет прежний --- */
 
@@ -325,6 +326,8 @@
   }
   document.addEventListener('paste', e => {
     const file = [...e.clipboardData.files].find(f => f.type.startsWith('image/'));
+    // Таблица из Excel лежит в буфере и текстом, и картинкой: в поле нужен текст
+    if (e.clipboardData.getData('text/plain') && e.target.closest?.('input, textarea, math-field')) return;
     if (file && cur()) { e.preventDefault(); takeImage(file); }
   });
   for (const type of ['dragover', 'drop']) document.addEventListener(type, e => {
@@ -340,6 +343,8 @@
   function closeFormula() {
     const box = $('#formula');
     if (box) { box.hidden = true; box.innerHTML = ''; }
+    if (cut) cut.target.readOnly = false;
+    cut = null;
     window.mathVirtualKeyboard?.hide();
   }
   async function openFormula() {
@@ -360,7 +365,10 @@
     }
     if (!target.isConnected) return;
     window.MathfieldElement.soundsDirectory = null;
-    cut = T.formulaAt(target.value, target.selectionStart, target.selectionEnd);
+    closeFormula();
+    // Пока окно открыто, это поле не правится: место вставки не сдвинется
+    cut = {target, ...T.formulaAt(target.value, target.selectionStart, target.selectionEnd)};
+    target.readOnly = true;
     box.innerHTML = '<math-field aria-label="Формула"></math-field><div class="btns"><button class="btn" data-do="insert">Вставить</button><button class="btn o" data-do="cancel">Отмена</button></div>';
     box.hidden = false;
     const math = box.querySelector('math-field');
@@ -368,11 +376,11 @@
     math.focus();
   }
   function insertFormula() {
-    const tex = $('#formula math-field').value.trim(), target = field;
+    const tex = $('#formula math-field').value.trim(), {target, from, to: end} = cut;
     closeFormula();
     if (tex) {
-      const text = `$${tex}$`, to = cut.from + text.length;
-      target.value = target.value.slice(0, cut.from) + text + target.value.slice(cut.to);
+      const text = `$${tex}$`, to = from + text.length;
+      target.value = target.value.slice(0, from) + text + target.value.slice(end);
       target.setSelectionRange(to, to);
       target.dispatchEvent(new Event('input', {bubbles: true}));
     }
@@ -383,7 +391,7 @@
 
   const DO = {
     save, formula: openFormula, insert: insertFormula, 'no-image': dropImage,
-    cancel() { closeFormula(); field.focus(); },
+    cancel() { const {target} = cut; closeFormula(); target.focus(); },
     add() { S.drafts.push(Draft.blank('one')); S.cur = S.drafts.length - 1; S.removed = null; edited(); $('#form [data-f=text]').focus(); },
     up() { move(-1); },
     down() { move(1); },
@@ -402,21 +410,23 @@
     close() { $('#delete').close(); },
     delete() { post('delete'); },
     reload() { leave(); },
-    async 'save-copy'() {
+    async 'save-copy'(b) {
+      b.disabled = true;
       try {
+        await Promise.all(S.drafts.map(d => d.upload?.end));
         const {data} = await send('/sets/new/', whole(S.drafts));
         leave(data.url);
       } catch (e) {
         $('#conflict').close();
         S.message = e.message;
         paintHead();
-      }
+      } finally { b.disabled = false; }
     },
   };
   document.addEventListener('click', e => {
     const b = e.target.closest('button');
     if (!b || b.disabled) return;
-    if (b.dataset.do) DO[b.dataset.do]();
+    if (b.dataset.do) DO[b.dataset.do](b);
     else if (b.dataset.set) set(b.dataset.set, b.dataset.value);
     else if (b.dataset.open) { S.cur = +b.dataset.open; paint(); }
   });

@@ -13,7 +13,7 @@
 
   function tex(source, big) {
     // Десятичная запятая: без скобок KaTeX ставит после неё пробел
-    const s = source.replace(/(\d),(\d)/g, '$1{,}$2');
+    const s = source.replace(/(\d),(?=\d)/g, '$1{,}');
     return katex().renderToString((big ? '\\displaystyle ' : '') + s, {throwOnError: true, strict: false, maxSize: 20});
   }
 

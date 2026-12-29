@@ -16,6 +16,7 @@ test('формула рисуется, текст экранируется', () 
 
 test('десятичная запятая в формуле без пробела', () => {
   assert.ok(!T.render('$1,5$').includes('mspace'));
+  assert.ok(!T.render('$1,2,3$').includes('mspace'));
   assert.ok(T.render('$f(x, y)$').includes('mspace'));
 });
 

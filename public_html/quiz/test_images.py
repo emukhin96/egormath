@@ -3,12 +3,14 @@ import io
 import tempfile
 from datetime import timedelta
 from pathlib import Path
+from unittest.mock import patch
 
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.core.management import call_command
+from django.db import IntegrityError
 from django.test import override_settings
 from django.utils import timezone
-from PIL import Image
+from PIL import Image, ImageCms
 
 from . import images, sets
 from .models import Game, QuizImage, Round
@@ -92,6 +94,32 @@ class ImageTests(QuizCase):
     def test_too_many_pixels(self):
         with self.assertRaises(images.ImageError):
             self.accept((10_000, 5_001), 'PNG', '1')
+
+    def test_large_photo_is_shrunk_while_reading(self):
+        """48 Мп целиком в памяти — сотни мегабайт, а контейнер общий с сайтом."""
+        exif = Image.Exif()
+        exif[0x0112] = 6
+        file = picture((8000, 6000), 'JPEG', exif=exif)
+        sizes = []
+        original = Image.Image.thumbnail
+        with patch.object(Image.Image, 'thumbnail', autospec=True,
+                          side_effect=lambda image, *args, **kwargs: (sizes.append(image.size), original(image, *args, **kwargs))):
+            image = images.accept(self.user, file)
+        self.assertEqual((sizes, image.width, image.height), ([(4000, 3000)], 1500, 2000))
+        with self.assertRaises(images.ImageError):
+            self.accept((8000, 6000), 'PNG', '1')
+
+    def test_wide_gamut_photo_becomes_srgb(self):
+        profile = ImageCms.ImageCmsProfile(ImageCms.createProfile('LAB')).tobytes()
+        self.assertEqual(self.accept((50, 50), 'JPEG', icc_profile=profile).width, 50)
+        profile = ImageCms.ImageCmsProfile(ImageCms.createProfile('sRGB')).tobytes()
+        copied = Image.open(self.accept((50, 50), 'PNG', color=(200, 30, 40), icc_profile=profile).copy.path)
+        self.assertEqual((copied.getpixel((5, 5)), copied.info.get('icc_profile')), ((200, 30, 40), None))
+
+    def test_cleanup_survives_picture_taken_meanwhile(self):
+        self.accept()
+        with patch.object(QuizImage, 'delete', side_effect=IntegrityError):
+            self.assertEqual(self.sweep(), 0)
 
     def test_stranger_cannot_upload(self):
         self.client.logout()

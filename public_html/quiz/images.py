@@ -6,17 +6,20 @@
 """
 import io
 import secrets
+import threading
 from datetime import timedelta
 
 from django.core.files.base import ContentFile
-from django.db.models import ProtectedError
+from django.db import IntegrityError
 from django.urls import reverse
-from PIL import Image, ImageOps
+from PIL import Image, ImageCms, ImageOps
 
 from .models import QuizImage
 
 MAX_BYTES = 10 * 1024 * 1024
-MAX_PIXELS = 50_000_000
+# JPEG уменьшается уже при чтении, а PNG и WebP целиком ложатся в память (4 байта
+# на точку и копия), контейнер же на 700 МБ и общий с сайтом
+MAX_PIXELS = {'jpg': 50_000_000, 'png': 24_000_000, 'webp': 24_000_000}
 MAX_SIDE = 2000
 # Картинку выбирают раньше, чем сохраняют набор: сутки её никто не трогает
 KEEP = timedelta(days=1)
@@ -25,6 +28,10 @@ FORMATS = {'PNG': 'png', 'JPEG': 'jpg', 'MPO': 'jpg', 'WEBP': 'webp'}
 OPTIONS = {'png': {'format': 'PNG', 'optimize': True}, 'jpg': {'format': 'JPEG', 'quality': 88},
            'webp': {'format': 'WEBP', 'quality': 90}}
 CONTENT_TYPES = {'png': 'image/png', 'jpg': 'image/jpeg', 'webp': 'image/webp'}
+
+
+# Две большие картинки сразу один процесс не разбирает
+_one_at_a_time = threading.Lock()
 
 
 class ImageError(ValueError):
@@ -38,10 +45,10 @@ def accept(owner, uploaded):
     raw = uploaded.read()
     try:
         # Размер известен из заголовка: огромный файл отклоняем до распаковки
-        with Image.open(io.BytesIO(raw), formats=['PNG', 'JPEG', 'WEBP']) as image:
-            if image.width * image.height > MAX_PIXELS or image.format not in FORMATS:
-                raise ImageError
+        with _one_at_a_time, Image.open(io.BytesIO(raw), formats=['PNG', 'JPEG', 'WEBP']) as image:
             suffix = FORMATS[image.format]
+            if image.width * image.height > MAX_PIXELS[suffix]:
+                raise ImageError
             copied = _copy(image)
             buffer = io.BytesIO()
             copied.save(buffer, **OPTIONS[suffix])
@@ -59,17 +66,30 @@ def accept(owner, uploaded):
 
 
 def _copy(image):
-    image = ImageOps.exif_transpose(image)
+    image.draft(None, (MAX_SIDE, MAX_SIDE))
     if image.mode.startswith('I'):
         # 16 бит на точку: convert('L') обрезал бы значения, а не сжал
         image = image.convert('I').point(lambda value: value / 256).convert('L')
     elif image.mode not in ('L', 'LA', 'RGB', 'RGBA'):
         image = image.convert('RGBA' if 'transparency' in image.info else 'RGB')
     image.thumbnail((MAX_SIDE, MAX_SIDE), Image.Resampling.LANCZOS)
+    image = _to_srgb(ImageOps.exif_transpose(image))
     # Новый кадр без info: ни геометки, ни модели телефона
     clean = Image.new(image.mode, image.size)
     clean.paste(image)
     return clean
+
+
+def _to_srgb(image):
+    """Телефоны снимают в Display P3; без профиля цвета стали бы бледнее."""
+    profile = image.info.get('icc_profile')
+    if not profile or image.mode not in ('RGB', 'RGBA'):
+        return image
+    try:
+        source = ImageCms.ImageCmsProfile(io.BytesIO(profile))
+        return ImageCms.profileToProfile(image, source, ImageCms.createProfile('sRGB'), outputMode=image.mode)
+    except (ImageCms.PyCMSError, OSError):
+        return image  # профиль испорчен или не для RGB
 
 
 def url(image):
@@ -94,7 +114,7 @@ def cleanup(now, owner=None):
     for image in unused:
         try:
             image.delete()
-        except ProtectedError:
+        except IntegrityError:  # и ProtectedError тоже
             continue  # картинку успели поставить в вопрос
         for file in (image.original, image.copy):
             file.storage.delete(file.name)

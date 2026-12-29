@@ -35,7 +35,7 @@ def _own_set(request, pk):
 def _json(request):
     try:
         return json.loads(request.body)
-    except ValueError:
+    except (ValueError, RecursionError):
         raise sets.BadPayload('не JSON') from None
 
 

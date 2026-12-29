@@ -40,6 +40,10 @@ class ConditionTooHard(ConditionError):
     """Условие читается, но подбор чисел занял бы слишком много времени."""
 
 
+class ConditionBusy(ConditionError):
+    """Подбор отложен: на него в этом запросе не осталось времени."""
+
+
 class TooBig(ArithmeticError):
     """Значение при этом n больше предела: верно условие или нет, неизвестно."""
 
@@ -312,7 +316,6 @@ def _candidates(domain):
             yield -n
 
 
-@lru_cache(maxsize=512)
 def _found(text, domain, limit):
     source = _compiled(text)
     if isinstance(source, list):
@@ -334,7 +337,32 @@ def _found(text, domain, limit):
     return tuple(found)
 
 
-def find(text, domain, limit=5):
+# (условие, domain, сколько искали) → числа или None, если подбор слишком долгий.
+# lru_cache не годится: он не помнит исключений, и сложное условие считалось бы снова
+_cache = {}
+CACHE_SIZE = 512
+# Редактор спрашивает 6 чисел, проверка набора 5, разбор 1: ищем один раз
+USUAL_LIMIT = 6
+
+
+def find(text, domain, limit=5, cached_only=False):
     """Первые подходящие числа до 2000. ``domain``: ``'n'`` — натуральные,
-    ``'z'`` — целые (после каждого n проверяется −n)."""
-    return list(_found(text, domain, limit))
+    ``'z'`` — целые (после каждого n проверяется −n). С ``cached_only``
+    вместо нового подбора — ``ConditionBusy``."""
+    key = (text, domain, max(limit, USUAL_LIMIT))
+    if key not in _cache:
+        if cached_only:
+            raise ConditionBusy
+        try:
+            numbers = _found(*key)
+        except ConditionTooHard:
+            numbers = None
+        while len(_cache) >= CACHE_SIZE:
+            _cache.pop(next(iter(_cache), None), None)
+        _cache[key] = numbers
+        # Соседний поток мог уже вытеснить запись, поэтому её не перечитываем
+    else:
+        numbers = _cache.get(key)
+    if numbers is None:
+        raise ConditionTooHard
+    return list(numbers[:limit])
