@@ -1,0 +1,29 @@
+{% extends "quiz/base.html" %}
+{% load task_extras %}
+{% block title %}Наборы{% endblock %}
+{% block content %}
+<main class="page">
+  <div class="row">
+    <h1 class="big">Наборы</h1>
+    <form method="post" action="{% url 'set_new' %}">{% csrf_token %}<button class="btn">Создать</button></form>
+  </div>
+  <ul class="sets">
+    {% for quiz_set in quiz_sets %}
+    <li>
+      <a href="{% url 'set_edit' quiz_set.pk %}">
+        <b>{{ quiz_set }}</b>
+        <span class="s">{% if quiz_set.total %}{{ quiz_set.total }} {{ quiz_set.total|plural_ru:'вопрос,вопроса,вопросов' }}{% if quiz_set.broken %}, {{ quiz_set.broken }} {{ quiz_set.broken|plural_ru:'ошибка,ошибки,ошибок' }}{% endif %}{% else %}Нет вопросов{% endif %}</span>
+      </a>
+      {% if quiz_set.is_ready %}
+      {# Игра появится на третьем этапе плана #}
+      <button class="btn" disabled title="Игра появится на следующем этапе">Запустить</button>
+      {% else %}
+      <a class="btn o" href="{% url 'set_edit' quiz_set.pk %}">{% if quiz_set.total %}Исправить{% else %}Заполнить{% endif %}</a>
+      {% endif %}
+    </li>
+    {% empty %}
+    <li>Наборов пока нет</li>
+    {% endfor %}
+  </ul>
+</main>
+{% endblock %}

@@ -40,6 +40,36 @@ class AnswerError(ValueError):
         self.code = code
 
 
+# --- Поля каждого типа ---
+
+_FIELDS = {
+    Kind.TRUE_FALSE: {'answer': int},
+    Kind.ONE: {'options': list, 'answer': int},
+    Kind.NUMBER: {'answer': str},
+    Kind.NEAREST: {'answer': str},
+    Kind.ESTIMATE: {'answer': str, 'label': str, 'from': str, 'to': str, 'parts': int, 'view': str},
+    Kind.ERROR: {'options': list, 'answer': int},
+    Kind.COUNTER: {'condition': str, 'domain': str},
+    Kind.HINTS: {'hints': list, 'answer': str},
+    Kind.POLL: {'options': list},
+}
+
+
+def clean_data(kind, data, clean_text):
+    """Только известные поля и только нужного вида: в базу не попадает
+    ничего другого. Чужое значение становится пустым, о нём скажет ``errors``."""
+    data, cleaned = data if isinstance(data, dict) else {}, {}
+    for name, sort in _FIELDS[kind].items():
+        value = data.get(name)
+        if sort is int:
+            cleaned[name] = value if _is_int(value) and abs(value) < 1000 else None
+        elif sort is str:
+            cleaned[name] = clean_text(value)
+        else:
+            cleaned[name] = [clean_text(item) for item in value[:20]] if isinstance(value, list) else []
+    return cleaned
+
+
 # --- Ошибки автора ---
 
 def errors(q):

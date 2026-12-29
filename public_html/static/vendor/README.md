@@ -9,6 +9,7 @@
 |---------|-----|--------|--------|----------|
 | `katex/` | katex.min.css, katex.min.js, contrib/auto-render.min.js, fonts/*.woff2 | 0.16.11 | https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/ | MIT (`katex/LICENSE`) |
 | `inter/` | inter.css + 4 подмножества woff2 (cyrillic, cyrillic-ext, latin, latin-ext), переменный вес 400–700 | Google Fonts v20 | https://fonts.googleapis.com/css2?family=Inter:wght@400..700 (файлы с fonts.gstatic.com) | OFL 1.1 (`inter/LICENSE.txt`) |
+| `geologica/`, `golos/` | шрифты хоста викторин: `*.css` + 4 подмножества woff2 (latin, latin-ext, cyrillic, cyrillic-ext), переменный вес | 6.0.1, 6.0.0 | npm `@fontsource-variable/geologica` и `@fontsource-variable/golos-text`, файлы `*-wght-normal.woff2` | OFL 1.1 (`LICENSE.txt` в каталоге) |
 | `sortable/` | Sortable.min.js | 1.15.6 | https://cdn.jsdelivr.net/npm/sortablejs@1.15.6/ | MIT (`sortable/LICENSE`) |
 | `mathlive/` | mathlive.min.js, sounds/*.wav (5 звуков клавиатуры) | 0.110.0 | https://cdn.jsdelivr.net/npm/mathlive@0.110.0/ | MIT (`mathlive/LICENSE`) |
 | `modern-screenshot/` | modern-screenshot.js (= dist/index.js) | 4.6.8 | https://cdn.jsdelivr.net/npm/modern-screenshot@4.6.8/dist/index.js | MIT (`modern-screenshot/LICENSE`) |

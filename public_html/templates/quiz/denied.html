@@ -1,0 +1,14 @@
+{% extends "quiz/base.html" %}
+{% block title %}Нет доступа{% endblock %}
+{% block body_class %}ap{% endblock %}
+{% block header %}{% endblock %}
+{% block content %}
+<main class="gate">
+  <form class="card" method="post" action="{% url 'logout' %}">
+    {% csrf_token %}
+    <h1 class="big">Наборы доступны только учителям</h1>
+    <p>Чтобы сыграть, откройте ссылку, которую прислал ведущий.</p>
+    <button class="btn">Войти с другим логином</button>
+  </form>
+</main>
+{% endblock %}

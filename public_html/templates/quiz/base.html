@@ -1,0 +1,23 @@
+{% load static %}<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}Викторины{% endblock %}</title>
+  <link rel="icon" href="{% if favicon_local %}{% static 'favicon-local.ico' %}{% else %}{% static 'favicon.ico' %}{% endif %}">
+  <link rel="stylesheet" href="{% static 'vendor/geologica/geologica.css' %}">
+  <link rel="stylesheet" href="{% static 'vendor/golos/golos.css' %}">
+  {% block styles %}{% endblock %}
+  <link rel="stylesheet" href="{% static 'css/quiz.css' %}">
+</head>
+<body class="{% block body_class %}{% endblock %}">
+{% block header %}
+<header class="top">
+  <a class="top-home" href="{% url 'index' %}">Викторины</a>
+  <form method="post" action="{% url 'logout' %}">{% csrf_token %}<button class="lk">Выйти</button></form>
+</header>
+{% endblock %}
+{% block content %}{% endblock %}
+{% block scripts %}{% endblock %}
+</body>
+</html>

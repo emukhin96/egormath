@@ -1,0 +1,102 @@
+"""Страницы ведущего: вход, наборы, редактор."""
+import json
+
+from django.contrib.auth import views as auth_views
+from django.db.models import Prefetch
+from django.http import JsonResponse
+from django.shortcuts import get_object_or_404, redirect, render
+from django.views.decorators.cache import never_cache
+from django.views.decorators.http import require_GET, require_POST
+
+from accounts.decorators import teacher_required
+
+from . import sets
+from .models import Question, QuizSet
+
+
+class LoginView(auth_views.LoginView):
+    """Логин и пароль те же, что на основном сайте."""
+
+    template_name = 'quiz/login.html'
+    redirect_authenticated_user = True
+    next_page = 'index'
+
+
+def denied(request, exception=None):
+    """403: вошёл не учитель. Без кнопки «Выйти» отсюда было бы не уйти."""
+    return render(request, 'quiz/denied.html', status=403)
+
+
+def _own_set(request, pk):
+    return get_object_or_404(QuizSet, pk=pk, owner=request.user)
+
+
+def _json(request):
+    try:
+        return json.loads(request.body)
+    except ValueError:
+        raise sets.BadPayload('не JSON') from None
+
+
+@teacher_required
+@never_cache
+@require_GET
+def index(request):
+    questions = Prefetch('questions', Question.objects.only('quiz_set_id', 'problems'))
+    quiz_sets = list(QuizSet.objects.filter(owner=request.user).prefetch_related(questions))
+    for quiz_set in quiz_sets:
+        problems = [question.problems for question in quiz_set.questions.all()]
+        quiz_set.total, quiz_set.broken = len(problems), sum(map(bool, problems))
+    return render(request, 'quiz/sets.html', {'quiz_sets': quiz_sets})
+
+
+@teacher_required
+@require_POST
+def set_new(request):
+    """Пустой набор (S8) или, если прислан JSON, правки окна копией (S17)."""
+    if request.content_type != 'application/json':
+        return redirect('set_edit', sets.create(request.user).pk)
+    try:
+        quiz_set = sets.create_from(request.user, _json(request))
+    except sets.BadPayload as error:
+        return JsonResponse({'error': str(error)}, status=400)
+    return JsonResponse({'url': f'/sets/{quiz_set.pk}/'})
+
+
+@teacher_required
+@never_cache
+@require_GET
+def set_edit(request, pk):
+    quiz_set = _own_set(request, pk)
+    return render(request, 'quiz/set_edit.html', {'quiz_set': quiz_set})
+
+
+@teacher_required
+@require_POST
+def set_save(request, pk):
+    quiz_set = _own_set(request, pk)
+    try:
+        payload = _json(request)
+        version = payload.get('version') if isinstance(payload, dict) else None
+        if type(version) is not int:
+            raise sets.BadPayload('нет версии')
+        result = sets.save(quiz_set, version, payload)
+    except sets.BadPayload as error:
+        return JsonResponse({'error': str(error)}, status=400)
+    if result.conflict:
+        return JsonResponse({'conflict': True}, status=409)
+    return JsonResponse({'version': result.version, 'ready': result.ready, 'errors': result.errors,
+                         'set_errors': result.set_errors, 'saved_at': result.saved_at})
+
+
+@teacher_required
+@require_POST
+def set_copy(request, pk):
+    return redirect('set_edit', sets.copy(_own_set(request, pk)).pk)
+
+
+@teacher_required
+@require_POST
+def set_delete(request, pk):
+    sets.delete(_own_set(request, pk))
+    return redirect('index')

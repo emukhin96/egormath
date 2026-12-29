@@ -1,0 +1,56 @@
+/* Портал викторин. Цвета и размеры — из docs/system/game/prototype.html.
+   Общий экран измеряется в cqw: предпросмотр в редакторе и проектор рисуют
+   одно и то же в разном масштабе. */
+:root {
+  color-scheme: light;
+  --ink: #22303a; --ap: #b9cedb; --pale: #e3edf3; --red: #9b3b4b; --blue: #2f5d8c;
+  --green: #3a6b56; --plum: #69508a; --mute: #56636d; --line: #dde1e4;
+  --d: 700 1em/1.12 "Geologica", sans-serif;
+  --ML__static-fonts: true;
+}
+* { box-sizing: border-box; min-width: 0; }
+[hidden] { display: none !important; }
+body { margin: 0; background: #fff; color: var(--ink); font: 16px/1.45 "Golos Text", system-ui, sans-serif; overflow-x: clip; }
+button, input, textarea, select { font: inherit; color: inherit; }
+button { cursor: pointer; }
+a { color: inherit; }
+:focus-visible { outline: 3px solid var(--blue); outline-offset: 2px; }
+p { margin: 6px 0; }
+label { display: block; }
+.vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+
+/* Общие детали */
+.ap { background: var(--ap); }
+.row { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.big { font: var(--d); font-size: 28px; margin: 0; }
+.mid { font: var(--d); font-size: 20px; margin: 0; }
+.num { font: var(--d); font-size: 50px; margin: 0; }
+.s { color: var(--mute); font-size: 15px; }
+.c { text-align: center; }
+.mt { margin-top: auto; }
+.mida { margin: auto 0; }
+.btn { display: block; background: var(--ink); color: #fff; border: 2px solid var(--ink); border-radius: 9px; padding: 9px 18px; min-height: 46px; font-weight: 600; text-align: center; text-decoration: none; }
+.btn.o, .btn[aria-pressed=false] { background: #fff; color: var(--ink); }
+.btn.x { background: #fff; color: var(--red); border-color: var(--red); }
+.btn:disabled { background: #dfe2e4; border-color: #dfe2e4; color: #56606a; cursor: default; }
+.btns { display: flex; flex-wrap: wrap; gap: 10px; }
+.lk { background: none; border: 0; padding: 6px 2px; min-height: 36px; text-decoration: underline; font-size: 15px; }
+.lk:disabled { color: var(--mute); text-decoration: none; cursor: default; }
+.in { display: block; width: 100%; border: 2px solid var(--ink); border-radius: 9px; padding: 10px 12px; background: #fff; margin: 6px 0; font-size: 17px; }
+.in.e { border-color: var(--red); }
+textarea.in { min-height: 84px; resize: vertical; }
+.err { color: #7c2436; font-weight: 600; font-size: 15px; }
+.note { background: var(--ink); color: #fff; padding: 10px 14px; border-radius: 9px; }
+
+/* Страницы ведущего */
+.top { display: flex; justify-content: space-between; align-items: center; background: var(--ap); padding: 8px max(20px, calc(50vw - 640px)); }
+.top-home { font: var(--d); font-size: 20px; text-decoration: none; padding: 8px 0; }
+.page { max-width: 760px; margin: 0 auto; padding: 28px 20px 60px; }
+.gate { min-height: 100svh; display: grid; place-items: center; padding: 20px; }
+.card { background: #fff; border-radius: 14px; padding: 28px; width: 100%; max-width: 400px; display: grid; gap: 12px; }
+.card .btn { margin-top: 8px; }
+.sets { list-style: none; margin: 18px 0 0; padding: 0; }
+.sets li { display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 12px 0; border-top: 1px solid var(--line); }
+.sets li > a:first-child { flex: 1; text-decoration: none; overflow-wrap: anywhere; }
+.sets li > a:first-child:hover b { text-decoration: underline; }
+.sets b { display: block; font-size: 18px; }
