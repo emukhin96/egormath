@@ -52,6 +52,15 @@
   const hints = q => `<div class="cl"><ol>${q.hints.map(h => `<li><span>${tx(h)}</span></li>`).join('')}</ol>`
     + `<p class="pr">Сейчас ${q.price} ${T.plural(q.price, 'очко', 'очка', 'очков')}</p></div>`;
 
+  /* Цифровая клавиатура телефона. Своя, потому что на iPhone в системной нет минуса и дроби.
+     Она часть экрана и ничего не закрывает. Контрпримеру дробь не нужна, натуральному и минус */
+  const NAMES = {'⌫': 'Стереть', '−': 'Минус', '/': 'Дробная черта', ',': 'Запятая'};
+  function pad(q, tag = 'div') {
+    const key = k => `<${tag === 'button' ? `button type="button" data-key="${k}"${NAMES[k] ? ` aria-label="${NAMES[k]}"` : ''}` : tag}>${k}</${tag}>`;
+    const side = ['⌫', ...(q.domain === 'n' ? [] : ['−']), ...(q.kind === 'ctr' ? [] : ['/', ','])];
+    return `<div class="pad" role="group" aria-label="Цифры"><div>${[...'1234567890'].map(key).join('')}</div><div>${side.map(key).join('')}</div></div>`;
+  }
+
   /* Картинка видна целиком, пропорции свои, увеличение не больше двух раз */
   const picture = g => `<img src="${T.esc(g.url)}" alt="Картинка к вопросу" style="--r:${g.width / g.height};--m:${2 * g.width}px" draggable="false">`;
 
@@ -89,8 +98,8 @@
     if (q.kind === 'est') return [cls, top + `<div class="mida c">${(q.view === 'glass' ? glass : ruler)(q, null, {knob: true})}</div>` + send];
     if (q.fields !== undefined) return [cls, top + (q.hints ? hints(q) : '') + `<form class="mida mask" id="trial-form">${q.fields}</form><button class="btn" form="trial-form" ${q.fields ? '' : 'disabled'}>Проверить</button>`];
     return [cls, top + (q.hints ? hints(q) : '') + '<div class="mida"><span class="in">Число</span>'
-      + (q.kind === 'near' ? '<p>Чем ближе, тем больше очков. Скорость не важна.</p>' : '') + '</div>' + send];
+      + (q.kind === 'near' ? '<p>Чем ближе, тем больше очков. Скорость не важна.</p>' : '') + '</div>' + pad(q) + send];
   }
 
-  return {glass, ruler, liquid, lines, options, hints, picture, screen, phone, LETTERS};
+  return {glass, ruler, liquid, lines, options, hints, pad, picture, screen, phone, LETTERS};
 });

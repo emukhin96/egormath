@@ -13,6 +13,26 @@
     }
   }
 
+  /* Поле с числом: крупные цифры и только то, из чего состоит число. Остальные
+     знаки — на соседних вкладках. Клавиатуру других полей выбирает mask.js */
+  const wide = key => ({...(typeof key === 'string' ? {label: `[${key}]`} : key), width: 2});
+  const NUMBER = {label: '123', tooltip: 'Число', rows: [
+    ['1', '2', '3', 'backspace'],
+    ['4', '5', '6', '-'],
+    ['7', '8', '9', {latex: '\\frac{#@}{#?}', class: 'small'}],
+    [{label: ',', latex: '{,}'}, '0', {latex: '\\sqrt{#0}', class: 'small'}, {latex: '\\pi'}],
+    ['left', 'right'],
+  ].map(row => row.map(wide))};
+  let numeric = false;
+  document.addEventListener('focusin', e => {
+    const board = window.mathVirtualKeyboard;
+    if (!board || !e.target.matches('math-field')) return;
+    const number = !!e.target.closest('.mask-slot-number, .mask-slot-digits, .mask-slot-decimal');
+    if (number) board.layouts = [NUMBER, 'symbols'];
+    else if (numeric && e.target.dataset.keyboard !== 'intervals') board.layouts = 'default';
+    numeric = number;
+  });
+
   /* Оживить поля, которые только что вставили в форму */
   function start(form) {
     if (window.MathfieldElement) Object.assign(window.MathfieldElement, {soundsDirectory: null, decimalSeparator: ','});
