@@ -9,7 +9,7 @@ Pillow==13.0.0  # требует Python >= 3.11
 PyMuPDF==1.28.2
 sympy==1.14.0
 lark==1.3.1
-python-dotenv==1.2.4
+python-dotenv==1.2.5
 openpyxl==3.1.5
-gunicorn==23.0.0
+gunicorn==27.0.1
 segno==1.6.6  # QR-код игры на общем экране викторины
