@@ -10,6 +10,8 @@
   const tab = [...crypto.getRandomValues(new Uint8Array(12))].map(b => b.toString(16).padStart(2, '0')).join('');
   const NEED_NUMBER = 'Введите число, например 12,5 или 1/2';
   const Mask = window.QuizMask;
+  // На телефоне число набирают на своей клавиатуре, системная не открывается
+  const touch = matchMedia('(pointer: coarse)');
   const JOIN_ERRORS = {empty_name: 'Введите имя', long_name: 'Имя длиннее 20 знаков'};
 
   const L = {state: null, offline: false, name: '', joining: false, error: '', round: 0, draft: null, sending: null, retrying: false, sent: null, late: 0, leaving: 0};
@@ -72,8 +74,8 @@
     const error = L.error ? `<p class="err" role="alert">${L.error}</p>` : '';
     if (q.kind === 'est') return [cls, top + note + scale(q) + error + `<button class="btn" data-do="mark" ${L.draft == null ? 'disabled' : ''}>Ответить</button>`];
     return [cls, top + (q.hints ? D.hints(q) : '') + note + `<form class="mida" id="number">
-      <input id="answer" class="in ${error ? 'e' : ''}" inputmode="${q.domain === 'z' ? 'text' : 'decimal'}" maxlength="60" enterkeyhint="send" placeholder="Число" aria-label="Ответ" autocomplete="off" value="${esc(L.draft ?? '')}">
-      ${error}${q.kind === 'near' ? '<p>Чем ближе, тем больше очков. Скорость не важна.</p>' : ''}</form><button class="btn" form="number">Ответить</button>`];
+      <input id="answer" class="in ${error ? 'e' : ''}" inputmode="${touch.matches ? 'none' : 'decimal'}" maxlength="60" enterkeyhint="send" placeholder="Число" aria-label="Ответ" autocomplete="off" value="${esc(L.draft ?? '')}">
+      ${error}${q.kind === 'near' ? '<p>Чем ближе, тем больше очков. Скорость не важна.</p>' : ''}</form>${touch.matches ? D.pad(q, 'button') : ''}<button class="btn" form="number">Ответить</button>`];
   }
 
   function paintMask() {
@@ -238,6 +240,17 @@
     draw();
   }
 
+  function press(key) {
+    const input = box.querySelector('#answer');
+    if (document.activeElement !== input) { input.focus({preventScroll: true}); input.setSelectionRange(input.value.length, input.value.length); }
+    let from = input.selectionStart;
+    const to = input.selectionEnd, text = key === '⌫' ? '' : key;
+    if (!text && from === to) from = Math.max(0, from - 1);
+    if (input.value.length - (to - from) + text.length > input.maxLength) return;
+    input.setRangeText(text, from, to, 'end');
+    input.dispatchEvent(new Event('input', {bubbles: true}));
+  }
+
   /* --- Отметка: пальцем и клавишами --- */
 
   let held = null;
@@ -262,6 +275,7 @@
     setMark(held, q.from + (q.to - q.from) * part);
   }
   box.addEventListener('pointerdown', e => {
+    if (e.target.closest('.pad')) e.preventDefault(); // курсор остаётся в поле
     held = e.target.closest('.drag');
     if (held) { e.preventDefault(); held.focus({preventScroll: true}); drag(e); }
   });
@@ -279,6 +293,7 @@
 
   box.addEventListener('click', e => {
     const button = e.target.closest('button');
+    if (button?.dataset.key) press(button.dataset.key);
     if (button?.dataset.answer) send(+button.dataset.answer);
     if (button?.dataset.do === 'mark' && L.draft != null) send(L.draft);
   });
@@ -292,6 +307,20 @@
   addEventListener('pageshow', e => { if (e.persisted && !gone()) beat(true); });
   document.addEventListener('visibilitychange', () => { if (!document.hidden && !gone()) { beat(); net?.restart(); } });
   addEventListener('resize', () => T.fit(box));
+  touch.addEventListener('change', draw);
+
+  /* Системная клавиатура (имя, слово) ложится поверх страницы: экран занимает
+     только то, что осталось над ней */
+  const sight = window.visualViewport, page = box.parentElement;
+  function makeRoom() {
+    const open = sight.scale < 1.05 && innerHeight - sight.height > 120;
+    page.classList.toggle('typing', open);
+    page.style.height = open ? sight.height + 'px' : '';
+    page.style.transform = open && sight.offsetTop ? `translateY(${sight.offsetTop}px)` : '';
+    if (open) document.activeElement?.scrollIntoView?.({block: 'nearest'});
+  }
+  sight?.addEventListener('resize', makeRoom);
+  sight?.addEventListener('scroll', makeRoom);
   document.fonts?.addEventListener('loadingdone', () => T.fit(box));
 
   setInterval(() => { if (L.state?.phase === 'question') draw(); }, 100);

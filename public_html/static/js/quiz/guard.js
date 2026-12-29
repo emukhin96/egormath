@@ -8,7 +8,7 @@
   'use strict';
   const LIMIT = 1000;
   // Номера вариантов, таймер и кнопки — не часть вопроса
-  const SERVICE = '.row, .pr, .note, .err, button > b, .btn', SKIP = 'script, style, input, math-field, [aria-hidden="true"]';
+  const SERVICE = '.row, .pr, .note, .err, button > b, .btn, .pad', SKIP = 'script, style, input, math-field, [aria-hidden="true"]';
 
   /* Сколько участника нет на странице. active() — номер открытого вопроса, на
      который он ещё не ответил, или 0. Обрыв связи сюда не попадает: видна ли

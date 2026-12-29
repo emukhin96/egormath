@@ -13,7 +13,7 @@ const {chromium} = require('playwright');
 
 const arg = name => { const i = process.argv.indexOf(name); return i < 0 ? null : process.argv[i + 1]; };
 const part = arg('--part'), shots = arg('--shots');
-const site = path.join(__dirname, '../public_html'), port = 8765, base = `http://game.localhost:${port}`;
+const site = path.join(__dirname, '../public_html'), port = +process.env.QUIZ_PORT || 8765, base = `http://game.localhost:${port}`;
 const venv = path.join(__dirname, '../venv/bin/python');
 const python = fs.existsSync(venv) ? venv : 'python3';
 const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'quiz-e2e-'));
@@ -495,6 +495,78 @@ const number = async (page, value) => { await page.getByLabel('Ответ').fill
 const close = pages => Promise.all(pages.map(async page => { assert.deepEqual(page.errors, []); await page.context().close(); }));
 
 if (!part || part === 'play') {
+  test('ввод числа с телефона: своя клавиатура ничего не закрывает', async () => {
+    const long = 'Поезд проехал 240 км за 3 часа, потом ещё 100 км за 2 часа. Найдите среднюю скорость поезда на всём пути в км/ч';
+    const panel = await host(), code = await launch(panel, [{...Q.num, text: long, data: {...Q.num.data, answer: '-1/2'}}, Q.near, Q.ctr, Q.hint, {kind: 'word', text: 'Чья это теорема?', data: {answer: 'Пифагор'}}, {kind: 'mask', text: 'Найдите корень', data: {answer: '', mask: '$x=$ {{number: 1/2}}'}}], 'Клавиатура');
+    // Подменяем только размер видимой части: настоящую клавиатуру Chromium здесь не показывает
+    const anna = await phone(code, 'Аня', {width: 375, height: 548}), lev = await phone(code, 'Лев', {width: 360, height: 640});
+    const key = async (page, ...keys) => { for (const k of keys) await page.locator(`[data-key="${k}"]`).tap(); };
+    const inside = async (page, ...selectors) => {
+      const bad = await page.evaluate(all => all.filter(s => { const r = document.querySelector(s).getBoundingClientRect(); return r.top < -1 || r.bottom > innerHeight + 1; }), selectors);
+      assert.deepEqual(bad, []);
+    };
+    const next = async () => { await button(panel, 'Дальше').click(); await see(panel, 'Следующий вопрос'); await button(panel, 'Дальше').click(); };
+    await button(panel, 'Начать').click();
+    for (const page of [anna, lev]) {
+      await page.locator('.pad').waitFor();
+      await inside(page, '.q', '#answer', '.pad', '.btn');
+      assert.equal(await page.locator('#answer').getAttribute('inputmode'), 'none');
+    }
+    await key(anna, '−', '1', '3', '⌫', '/', '2');
+    assert.equal(await anna.locator('#answer').inputValue(), '−1/2');
+    await shot(anna, 'pad-num');
+    await button(anna, 'Ответить').tap();
+    await key(lev, '1', '2', ',', '5');
+    await button(lev, 'Ответить').tap();
+    await see(anna, 'Верный ответ только у вас');
+    await see(lev, 'Неверно');
+    await next();
+    await anna.locator('.pad').waitFor();
+    await inside(anna, '.q', '#answer', '.pad', '.btn');
+    // Правка в середине: курсор остаётся там, куда его поставили
+    await key(anna, '1', '2');
+    await anna.locator('#answer').evaluate(el => el.setSelectionRange(1, 1));
+    await key(anna, '5', '6');
+    assert.equal(await anna.locator('#answer').inputValue(), '1562');
+    await button(panel, 'Закрыть приём').click();
+    await next();
+    await lev.locator('.pad').waitFor();
+    assert.equal(await lev.locator('.pad').innerText().then(t => /[\/,−]/.test(t)), false);
+    await inside(lev, '.q', '#answer', '.pad', '.btn');
+    await button(panel, 'Закрыть приём').click();
+    await next();
+    await lev.locator('.pad').waitFor();
+    await inside(lev, '.q', '#answer', '.pad', '.btn');
+    await shot(lev, 'pad-hint');
+    await lev.setViewportSize({width: 740, height: 360});
+    await inside(lev, '.q', '#answer', '.pad', '.btn');
+    await shot(lev, 'pad-land');
+    await lev.setViewportSize({width: 360, height: 640});
+    await button(panel, 'Закрыть приём').click();
+    await next();
+
+    // Слово набирают на системной клавиатуре: экран сжимается до видимой части
+    const cover = (page, h, top = 0) => page.evaluate(([h, top]) => {
+      for (const [k, v] of [['height', h], ['offsetTop', top]]) Object.defineProperty(visualViewport, k, {configurable: true, value: v});
+      visualViewport.dispatchEvent(new Event('resize'));
+    }, [h, top]);
+    await lev.locator('.mask-word').tap();
+    await cover(lev, 340, 60);
+    const seen = await lev.evaluate(() => ['.q', '.mask-word', '.btn'].map(s => { const r = document.querySelector(s).getBoundingClientRect(); return r.top >= 60 && r.bottom <= 400; }));
+    assert.deepEqual(seen, [true, true, true]);
+    await shot(lev, 'pad-word');
+    await cover(lev, 640);
+    assert.equal(await lev.locator('.typing').count(), 0);
+    await button(panel, 'Закрыть приём').click();
+    await next();
+    await lev.locator('math-field').tap();
+    await lev.waitForTimeout(700);
+    await shot(lev, 'pad-mask');
+    for (const [x, y] of [[72, 486], [216, 530], [72, 574], [144, 486]]) await lev.touchscreen.tap(x, y); // 4 9 , 5
+    assert.equal(await lev.locator('math-field').evaluate(f => f.value.replace(/[{}]/g, '')), '49,5');
+    await close([anna, lev]);
+  });
+
   for (const size of [{width: 360, height: 640}, {width: 390, height: 844}]) {
     test(`телефон ${size.width}: вход, ответ, обрыв, возвращение`, async () => {
       const panel = await host(), code = await launch(panel, [Q.num, Q.one], 'Телефон ' + size.width);
