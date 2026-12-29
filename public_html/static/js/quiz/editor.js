@@ -101,7 +101,6 @@
     $('#preview').hidden = !d;
     $('#trial').textContent = '';
     if (!d) { $('#form').innerHTML = ''; return; }
-    const seconds = [...new Set([...SECONDS, d.seconds])].filter(Boolean).sort((a, b) => a - b);
     $('#form').innerHTML = `<div class="row"><h2 class="mid">${S.cur + 1} из ${S.drafts.length}</h2><div class="btns">
         <button class="lk" data-do="up" ${S.cur ? '' : 'disabled'}>Выше</button>
         <button class="lk" data-do="down" ${S.cur < S.drafts.length - 1 ? '' : 'disabled'}>Ниже</button>
@@ -115,8 +114,8 @@
       ${BODY[d.kind](d)}
       <label>Решение<span class="s"> участники увидят его на разборе</span><textarea class="in low" data-f="explanation" data-tex maxlength="1000">${esc(d.explanation)}</textarea></label>
       <p class="err" id="bad" role="alert"></p>
-      <div class="row wrap"><label class="time">Время<select class="in" data-f="seconds">${seconds.map(s =>
-        `<option value="${s}" ${s === d.seconds ? 'selected' : ''}>${s} с</option>`).join('')}</select></label>
+      <div class="row wrap"><label class="time">Время<input class="in" type="number" min="5" max="300" step="1" list="times" data-f="seconds" value="${d.seconds || ''}">с</label>
+        <datalist id="times">${SECONDS.map(s => `<option value="${s}">`).join('')}</datalist>
         ${d.kind === 'poll' ? '' : `<label class="check"><input type="checkbox" data-f="double" ${d.double ? 'checked' : ''}>Удвоить очки</label>`}</div>`;
     paintPicture();
     if (d.kind === 'ctr') askCondition(0);
@@ -186,7 +185,7 @@
     const value = e.target.value;
     if (e.target.dataset.i) d[f][+e.target.dataset.i] = value;
     else if (f === 'double') d.double = e.target.checked;
-    else if (f === 'seconds') { d.seconds = +value; d.timed = true; }
+    else if (f === 'seconds') { d.seconds = Math.trunc(+value); d.timed = true; }
     else if (f === 'parts') d.parts = value ? Math.trunc(+value) : null;
     else d[f] = value;
     if (f === 'condition') askCondition(400);

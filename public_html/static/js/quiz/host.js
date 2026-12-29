@@ -58,9 +58,33 @@
       ${s.next ? `<p class="mid gap">Следующий вопрос</p>${upcoming(s)}` : ''}<div class="btns">${button('next', 'Дальше')}${s.next ? skip : ''}${ends}</div>`;
   }
   /* Следующий вопрос: время и пропуск меняют до его открытия */
+  const MIN = 5, MAX = 300;
+  // Набранное, но ещё не принятое число; время, которое сервер ещё не подтвердил
+  let typed = null, wanted = null, unconfirmed = 0, drawing = false;
   const SECONDS = [5, 10, 15, 20, 25, 30, 40, 45, 60, 90, 120, 180, 240, 300];
   const near = (now, way) => way > 0 ? SECONDS.find(n => n > now) : [...SECONDS].reverse().find(n => n < now);
-  const timing = n => `<div class="timing"><button class="btn o" id="time-less" data-time="-1" aria-label="Меньше времени" ${near(n.seconds, -1) ? '' : 'disabled'}>−</button><b role="status">${n.seconds} с</b><button class="btn o" id="time-more" data-time="1" aria-label="Больше времени" ${near(n.seconds, 1) ? '' : 'disabled'}>+</button></div>`;
+  const timing = n => `<div class="timing"><button class="btn o" id="time-less" data-time="-1" aria-label="Меньше времени" ${near(n.seconds, -1) ? '' : 'disabled'}>−</button><label><input class="in" id="time" inputmode="numeric" maxlength="3" autocomplete="off" aria-label="Время на вопрос, секунд" value="${esc(typed ?? String(n.seconds))}"> с</label><button class="btn o" id="time-more" data-time="1" aria-label="Больше времени" ${near(n.seconds, 1) ? '' : 'disabled'}>+</button></div>`;
+  function setTime(seconds) {
+    if (!seconds || !state.next || seconds === state.next.seconds) return draw();
+    // Число меняется сразу: нажимают несколько раз подряд
+    wanted = {no: state.next.no, seconds};
+    unconfirmed++;
+    const {phase, round_no} = state;
+    draw();
+    queue = queue.then(async () => {
+      try {
+        const next = await Net.request(config.base + 'command/', {name: 'time', phase, round_no, seconds});
+        if (next.phase) state = next;
+      } catch { offline(true); }
+      if (!--unconfirmed) wanted = null;
+      draw();
+    });
+  }
+  function takeTyped() {
+    const n = Math.round(parseFloat((typed ?? '').replace(',', '.')));
+    typed = null;
+    setTime(Number.isNaN(n) ? 0 : Math.min(MAX, Math.max(MIN, n)));
+  }
   const skip = '<button class="btn o" id="ask-skip" data-ask="skip">Пропустить вопрос</button>';
   const upcoming = s => `<p class="s">${s.next.label}${s.next.double ? ', очки вдвое' : ''}</p>${timing(s.next)}${task(s.next.question, s.next.answer)}`;
   const table = s => `<p class="mid">Следующий вопрос</p>${upcoming(s)}<div class="btns">${button('next', 'Дальше')}${skip}${ends}</div>`;
@@ -83,8 +107,14 @@
       calm = Date.now() + 600;
       setTimeout(guard, 610);
     }
+    if (drawn?.next?.no !== state.next?.no) typed = null;
+    if (wanted && state.next?.no === wanted.no) state.next.seconds = wanted.seconds;
     drawn = state;
+    drawing = true;
     V.put(box, '', VIEWS[state.phase](state));
+    drawing = false;
+    // Отвергнутый набор не меняет разметку, поэтому возвращаем число сами
+    if (typed == null && $('#time')) $('#time').value = state.next.seconds;
     if (V.waiting(state)) box.querySelector('[data-left]').textContent = state.question.seconds;
     V.tick(box, state);
     if ($('#people').open) paintPeople();
@@ -205,17 +235,17 @@
     else if (question) {
       const done = DONE[question] || moved();
       ask(ASK[question], done, () => command(question, {}, done));
-    } else if (time) {
-      // Число меняется сразу: нажимают несколько раз подряд
-      const seconds = state.next.seconds = near(state.next.seconds, +time);
-      draw();
-      command('time', {seconds});
-    }
+    } else if (time) setTime(near(state.next.seconds, +time));
     else if (gone) remove(+gone);
     else if (whom != null) command('unlock', whom ? {participant: +whom} : {});
     else if (id) openPerson(+id);
     else if (action) DO[action]();
   });
+  // Число принимаем, когда поле покидают: нажатие «Дальше» идёт уже после него
+  box.addEventListener('input', e => { if (e.target.id === 'time') typed = e.target.value; });
+  box.addEventListener('focusin', e => { if (e.target.id === 'time' && !drawing) e.target.select(); });
+  box.addEventListener('focusout', e => { if (e.target.id === 'time' && !drawing && typed != null) takeTyped(); });
+  box.addEventListener('keydown', e => { if (e.target.id === 'time' && e.key === 'Enter') e.target.blur(); });
   box.addEventListener('toggle', e => { if (e.target.id === 'first') firstOpen = e.target.open; }, true);
   $('#person form').addEventListener('submit', e => { e.preventDefault(); rename(); });
   document.addEventListener('pointerdown', () => { pressed = true; });

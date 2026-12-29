@@ -97,6 +97,23 @@ const file = (name, buffer, mimeType = 'image/png') => ({name, mimeType, buffer}
 const choose = (page, f) => page.locator('#picture input').setInputFiles(f);
 
 if (!part || part === 'editor') {
+  test('время вопроса вводят с клавиатуры', async () => {
+    const page = await host();
+    await simple(page, 'Своё время');
+    const time = page.getByLabel('Время');
+    await time.fill('400');
+    await button(page, 'Сохранить').click();
+    await page.getByText('Время от 5 до 300 секунд').first().waitFor();
+    await time.fill('75');
+    await page.getByText('Верно или неверно, 75 с').waitFor();
+    assert.equal(await page.getByText('Время от 5 до 300 секунд').count(), 0);
+    await button(page, 'Сохранить').click();
+    await button(page, 'Запустить').waitFor();
+    await page.reload();
+    assert.equal(await time.inputValue(), '75');
+    await shot(page, 'editor-time');
+  });
+
   test('S8 S11: набор из девяти типов', async () => {
     const page = await host();
     await newSet(page, 'Счёт с ловушками');
@@ -811,13 +828,28 @@ if (!part || part === 'game') {
 
     // Быстрые нажатия не теряются, раздел остаётся открытым
     for (let i = 0; i < 3; i++) await panel.locator('#time-more').click();
-    await panel.getByText('60 с').waitFor();
+    const time = panel.locator('#time');
+    assert.equal(await time.inputValue(), '60');
     await panel.waitForTimeout(1500);
-    assert.equal(await panel.locator('.timing b').innerText(), '60 с');
+    assert.equal(await time.inputValue(), '60');
+
+    // С клавиатуры: лишнее ограничиваем, пустое и буквы не меняют время
+    for (const [text, now] of [['500', '300'], ['2', '5'], ['', '5'], ['аб', '5'], ['60', '60']]) {
+      await time.fill(text);
+      await time.press('Enter');
+      assert.equal(await time.inputValue(), now, text);
+    }
+    // Перерисовка пульта не сбивает набор, «Начать» принимает набранное без Enter
+    await time.click();
+    await panel.keyboard.type('7');
+    const extra = await phone(code, 'Ким');
+    await panel.getByText('3 из 30').waitFor();
+    await panel.keyboard.type('5');
+    assert.equal(await time.inputValue(), '75');
     await button(panel, 'Начать').click();
     await see(anna, 'Второй');
     await anna.waitForTimeout(2300);
-    assert.ok(+(await anna.locator('.num').first().innerText()) > 50);
+    assert.ok(+(await anna.locator('.num').first().innerText()) > 65);
     await shot(anna, 'time-phone');
     await shot(wall, 'time-wall');
     await panel.locator('#ask-skip').click();
@@ -827,7 +859,7 @@ if (!part || part === 'game') {
 
     await see(panel, 'Третий');
     await panel.locator('#time-less').click();
-    await panel.getByText('25 с').waitFor();
+    assert.equal(await panel.locator('#time').inputValue(), '25');
     await shot(panel, 'time-table');
     await shot(anna, 'time-phone-table');
     await shot(wall, 'time-wall-table');
@@ -841,7 +873,7 @@ if (!part || part === 'game') {
     await see(panel, 'Запустить ещё раз');
     assert.equal(await anna.getByText('не засчитан').count(), 0);
     await shot(anna, 'time-phone-end');
-    await close([anna, lev]);
+    await close([anna, lev, extra]);
   });
 
   test('S145 S149 S153 S154 S159 S160: уход со страницы и копирование', async () => {
