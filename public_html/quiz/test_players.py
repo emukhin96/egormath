@@ -36,7 +36,7 @@ class JoinTests(GameCase):
     def test_s75_same_name(self):
         self.start(names=(), begin=False)
         self.join('Аня')
-        for name in ('Аня', 'аня ', ' АНЯ', 'А\u200bня'):
+        for name in ('Аня', 'аня ', ' АНЯ', 'А\u200bня', 'Аня\ufe0f', 'А\u200dня'):
             with self.subTest(name):
                 self.assertEqual(self.refused_from_other_tab(name), 'name_taken')
         self.join('Анна', tab='t2')
@@ -71,7 +71,7 @@ class JoinTests(GameCase):
 
     def test_bad_names(self):
         self.start(names=(), begin=False)
-        for name in ('', '   ', '\u200b\u202e', None, 5):
+        for name in ('', '   ', '\u200b\u202e', '\u3164', '\u2800 \u115f', '\u0301', None, 5):
             with self.subTest(name):
                 self.assertEqual(self.refused(name), 'empty_name')
         self.assertEqual(self.refused('я' * 21), 'long_name')

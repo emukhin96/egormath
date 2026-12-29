@@ -34,7 +34,7 @@
     if (L.offline) return ['', msg('Нет связи', 'Проверьте интернет. Очки сохранены.')];
     if (s.phase === 'lobby') return ['ap', `<div class="mida c"><p class="xl">${esc(s.me.name)}</p><p>Ждём начала</p></div><p class="c">Вошли ${s.joined}</p>`];
     if (V.waiting(s)) return ['ap', `<p class="big mida c">${s.round_no} из ${s.rounds}</p>`];
-    if (s.phase === 'question') return ['lv', head(s) + accepted(s.question)];
+    if (s.phase === 'question') return ['lv', head(s) + mine(s.question, value(), '<p class="big">Ответ принят</p>')];
     if (s.host_offline) return ['ap', msg('Ждём ведущего', 'Связь с ведущим пропала') + place(s)];
     return s.phase === 'table' ? ['', table(s)] : review(s);
   }
@@ -48,9 +48,9 @@
   const place = s => `<p class="mid">${s.me.place}-е место</p>`;
   const value = () => L.sent?.round === L.state.round_no ? L.sent.value : L.state.value;
 
-  function accepted(q) {
-    const shown = q.kind === 'est' ? '' : q.options && q.kind !== 'err' ? (q.kind === 'tf' ? q.options[value()] : D.LETTERS[value()]) : V.given(q, value());
-    return `<div class="mida"><p class="big">Ответ принят</p>${shown ? `<p class="mid">${shown}</p>` : ''}</div>`;
+  function mine(q, v, title) {
+    const shown = q.kind === 'est' ? '' : q.options && q.kind !== 'err' ? (q.kind === 'tf' ? q.options[v] : D.LETTERS[v]) : V.given(q, v);
+    return `<div class="mida">${title}${shown ? `<p class="mid">${shown}</p>` : ''}</div>`;
   }
 
   function question(s) {
@@ -59,7 +59,7 @@
       + (q.kind === 'poll' ? '<p>Без очков</p>' : '');
     const lost = L.retrying ? 'Нет связи. Отправляем ещё раз…' : L.offline ? 'Нет связи. Проверьте интернет.' : '';
     const note = lost && `<p class="note" role="status">${lost}</p>`;
-    if (L.sending) return [cls, top + (q.hints ? D.hints(q) : '') + `<div class="mida">${note}</div>`];
+    if (L.sending) return [cls, top + (q.hints ? D.hints(q) : '') + mine(q, L.sending.value, note || '<p role="status">Отправляем…</p>')];
     if (q.options) return [cls, top + note + D.options(q, 'button')];
     const error = L.error ? `<p class="err" role="alert">${L.error}</p>` : '';
     if (q.kind === 'est') return [cls, top + note + scale(q) + error + `<button class="btn" data-do="mark" ${L.draft == null ? 'disabled' : ''}>Ответить</button>`];
@@ -245,7 +245,7 @@
   });
   addEventListener('pagehide', () => navigator.sendBeacon(config.base + 'leave/', JSON.stringify({tab})));
   addEventListener('pageshow', e => { if (e.persisted && !gone()) beat(true); });
-  document.addEventListener('visibilitychange', () => { if (!document.hidden && !gone()) { beat(); net?.refresh(); } });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && !gone()) { beat(); net?.restart(); } });
   addEventListener('resize', () => T.fit(box));
   document.fonts?.addEventListener('loadingdone', () => T.fit(box));
 

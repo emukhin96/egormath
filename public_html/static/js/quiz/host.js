@@ -5,7 +5,10 @@
   const T = window.QuizText, D = window.QuizDraw, V = window.QuizView, Net = window.QuizNet;
   const tx = T.render, esc = T.esc, $ = s => document.querySelector(s), box = $('#view');
   const config = JSON.parse($('#config').textContent);
-  let state = null, busy = false, net = null, copied = false;
+  let state = null, net = null, copied = false;
+  // Что нарисовано: нажатие относится к тому, что ведущий видел
+  let drawn = null, pressed = false, running = 0, calm = 0, queue = Promise.resolve();
+  const ENDED = ['finished', 'cancelled'];
 
   /* Ответ участника и сразу верно или неверно (explanation.md, «Кто что видит») */
   function given(p, q) {
@@ -16,16 +19,16 @@
     return shown + (p.correct == null ? '' : p.correct ? '<span class="ok" role="img" aria-label="верно">✓</span>' : '<span class="no" role="img" aria-label="неверно">✕</span>');
   }
   const list = (s, right) => `<ul class="pl">${s.people.map(p => `<li><span>${esc(p.name)}</span><span>${p.online ? '' : '<span class="s">нет связи</span> '}${right(p)}</span></li>`).join('')}</ul>`;
-  const removal = p => `<button class="lk" data-remove="${p.id}" aria-label="Удалить: ${esc(p.name)}">Удалить</button>`;
-  const button = (name, label, cls = '', off = false) => `<button class="btn ${cls}" data-command="${name}" ${off ? 'disabled' : ''}>${label}</button>`;
+  const removal = p => `<button class="lk" id="remove-${p.id}" data-remove="${p.id}" aria-label="Удалить: ${esc(p.name)}">Удалить</button>`;
+  const button = (name, label, cls = '', off = false) => `<button class="btn ${cls}" id="do-${name}" data-command="${name}" ${off ? 'disabled' : ''}>${label}</button>`;
   const door = s => button(s.entry_open ? 'close_entry' : 'open_entry', s.entry_open ? 'Закрыть вход' : 'Открыть вход', 'o');
-  const ends = '<button class="btn o" data-do="people">Участники</button><button class="btn x" data-ask="finish">Завершить игру</button>';
-  const links = () => `<div class="btns links"><button class="btn o" data-do="copy">${copied ? 'Скопировано' : 'Скопировать ссылку'}</button><a class="btn o" href="${esc(config.screen)}" target="_blank" rel="noopener">Общий экран</a></div>`;
+  const ends = '<button class="btn o" id="do-people" data-do="people">Участники</button><button class="btn x" id="ask-finish" data-ask="finish">Завершить игру</button>';
+  const links = () => `<div class="btns links"><button class="btn o" id="do-copy" data-do="copy">${copied ? 'Скопировано' : 'Скопировать ссылку'}</button><a class="btn o" href="${esc(config.screen)}" target="_blank" rel="noopener">Общий экран</a></div>`;
   const answer = (q, a) => (q.kind === 'one' ? D.LETTERS[a.answer] + ': ' : '') + (q.kind === 'tf' ? `«${V.right(q, a)}»` : V.right(q, a));
 
   function lobby(s) {
     return `<p class="mid">${esc(config.link.split('://')[1])}</p>${links()}<p class="mid gap">${s.people.length} из 30</p>${list(s, removal)}
-      <div class="btns">${button('start', 'Начать', '', !s.can_start)}${door(s)}<button class="btn x" data-ask="cancel">Отменить игру</button></div>
+      <div class="btns">${button('start', 'Начать', '', !s.can_start)}${door(s)}<button class="btn x" id="ask-cancel" data-ask="cancel">Отменить игру</button></div>
       ${s.can_start ? '' : '<p>Нужны два участника</p>'}`;
   }
   function question(s) {
@@ -48,27 +51,53 @@
 
   const VIEWS = {lobby, question, review, table, finished: results, cancelled: () => `<p class="mid">Игра отменена</p>${again()}`};
 
+  /* Пока кнопка нажата, экран не перерисовываем: новая кнопка не получила бы click */
   function draw() {
-    if (!state) return;
+    if (!state || pressed) return;
+    if (drawn && (drawn.phase !== state.phase || drawn.round_no !== state.round_no || drawn.people.length > state.people.length)) {
+      // Кнопки сменились под курсором: второй клик двойного нажатия не должен попасть в новую
+      calm = Date.now() + 600;
+      setTimeout(guard, 610);
+    }
+    drawn = state;
     V.put(box, '', VIEWS[state.phase](state));
     if (V.waiting(state)) box.querySelector('[data-left]').textContent = state.question.seconds;
     V.tick(box, state);
     if ($('#people').open) paintPeople();
+    if ($('#ask').open) paintAsk();
+    guard();
+  }
+  function guard() {
+    const still = Date.now() < calm;
+    for (const b of document.querySelectorAll('[data-command], [data-remove], [data-ask]')) {
+      b.toggleAttribute('data-busy', running > 0 && !b.dataset.ask);
+      if (still || b.hasAttribute('data-busy')) b.setAttribute('aria-disabled', 'true'); else b.removeAttribute('aria-disabled');
+    }
   }
   function paintPeople() {
-    if (['finished', 'cancelled'].includes(state.phase)) return $('#people').close();
+    if (ENDED.includes(state.phase)) return $('#people').close();
     V.put($('#people > div'), '', `<p class="mid">${state.people.length} из 30</p>${list(state, removal)}<div class="btns">${door(state)}${links()}</div>`);
   }
 
-  async function command(name, more = {}) {
-    if (busy) return;
-    busy = true;
-    try {
-      const next = await Net.request(config.base + 'command/', {name, phase: state.phase, round_no: state.round_no, ...more});
-      if (next.phase) { state = next; draw(); }
-      net.refresh();
-    } catch { offline(true); }
-    busy = false;
+  /* done — для подтверждённых действий: ждут своей очереди и повторяются, если
+     игра успела перейти дальше, пока ведущий отвечал или шла прошлая команда */
+  function command(name, more = {}, done = null) {
+    running++;
+    guard();
+    queue = queue.then(async () => {
+      try {
+        for (let i = 0; i < 3 && !done?.(state); i++) {
+          const seen = done ? state : drawn;
+          const next = await Net.request(config.base + 'command/', {name, phase: seen.phase, round_no: seen.round_no, ...more});
+          if (next.phase) state = next;
+          if (!done) break;
+        }
+        net.refresh();
+      } catch { offline(true); }
+      running--;
+      draw();
+      guard();
+    });
   }
   const offline = is => { $('#offline').hidden = !is; };
 
@@ -77,18 +106,24 @@
     finish: () => ['Завершить игру?', state.phase === 'question' ? `Вопрос ${state.round_no} не будет засчитан` : 'Вернуться в игру будет нельзя', 'Завершить'],
     cancel: () => ['Отменить игру?', 'Ссылка перестанет работать', 'Отменить игру'],
   };
-  let yes = null;
-  function ask([title, text, label], action) {
-    const dialog = $('#ask');
-    dialog.querySelector('h2').textContent = title;
-    dialog.querySelector('p').textContent = text;
-    dialog.querySelector('[data-do=yes]').textContent = label;
-    yes = action;
-    dialog.showModal();
+  const DONE = {finish: s => ENDED.includes(s.phase), cancel: s => s.phase !== 'lobby'};
+  let asking = null;
+  function ask(words, done, action) {
+    asking = {words, done, action};
+    paintAsk();
+    $('#ask').showModal();
+  }
+  /* Игра идёт и при открытом вопросе: слова следуют за ней */
+  function paintAsk() {
+    if (asking.done(state)) return $('#ask').close();
+    const [title, text, label] = asking.words();
+    $('#ask h2').textContent = title;
+    $('#ask p').textContent = text;
+    $('#ask [data-do=yes]').textContent = label;
   }
 
   const DO = {
-    yes() { $('#ask').close(); yes?.(); yes = null; },
+    yes() { $('#ask').close(); asking.action(); },
     no() { $('#ask').close(); },
     people() { paintPeople(); $('#people').showModal(); },
     shut() { $('#people').close(); },
@@ -98,16 +133,22 @@
     again() { const form = $('#post'); form.action = config.set; form.submit(); },
   };
   document.addEventListener('click', e => {
+    pressed = false;
     const hit = e.target.closest('button');
-    if (!hit || hit.disabled || !state) return;
+    if (!hit || hit.disabled || hit.ariaDisabled === 'true' || !state) return;
     const {command: name, ask: question, remove, do: action} = hit.dataset;
     if (name) command(name);
-    else if (question) { const seen = {phase: state.phase, round_no: state.round_no}; ask(ASK[question](), () => command(question, seen)); }
+    else if (question) ask(ASK[question], DONE[question], () => command(question, {}, DONE[question]));
     else if (remove) {
-      const p = state.people.find(x => x.id === +remove), go = () => command('remove', {participant: +remove});
-      if (state.phase === 'lobby') go(); else ask([`Удалить: ${p.name}?`, 'Ответы и очки исчезнут', 'Удалить'], go);
+      const p = state.people.find(x => x.id === +remove), gone = s => !s.people.some(x => x.id === +remove);
+      const go = () => command('remove', {participant: +remove}, gone);
+      if (!p) return;
+      if (state.phase === 'lobby') go(); else ask(() => [`Удалить: ${p.name}?`, 'Ответы и очки исчезнут', 'Удалить'], gone, go);
     } else if (action) DO[action]();
   });
+  document.addEventListener('pointerdown', () => { pressed = true; });
+  // click приходит сразу после pointerup, на телефоне чуть позже
+  for (const end of ['pointerup', 'pointercancel']) document.addEventListener(end, () => setTimeout(() => { pressed = false; draw(); }, 50));
   setInterval(() => { if (state?.phase === 'question') draw(); }, 100);
   net = Net.start({liveUrl: config.live, stateUrl: () => config.base + 'state/', everyMs: 9000,
     onState(next) { state = next; draw(); }, onOffline: offline});

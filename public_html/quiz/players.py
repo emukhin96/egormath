@@ -29,18 +29,25 @@ class JoinError(ValueError):
         self.code = code
 
 
+# Буквы по таблице Unicode, на экране пустое место
+_BLANK = set('\u115f\u1160\u2800\u3164\uffa0')
+# Соединитель и варианты начертания: на вид имя с ними и без них одинаковое
+_JOINERS = {0x200d: None, **dict.fromkeys(range(0xfe00, 0xfe10))}
+
+
 def clean_name(raw):
     """Имя без лишних пробелов и невидимых знаков; соединитель внутри эмодзи остаётся."""
     if not isinstance(raw, str):
         return ''
-    kept = ''.join(ch for ch in raw[:500] if ch.isspace() or ch == '\u200d' or unicodedata.category(ch)[0] != 'C')
-    return ' '.join(kept.split()).strip('\u200d')
+    kept = ''.join(ch for ch in raw[:500] if ch not in _BLANK and (ch.isspace() or ch == '\u200d' or unicodedata.category(ch)[0] != 'C'))
+    name = ' '.join(kept.split()).strip('\u200d')
+    return name if any(unicodedata.category(ch)[0] in 'LNPS' for ch in name) else ''
 
 
 def name_key(name):
     """Одинаковые на вид имена дают один ключ. Хэш, потому что MySQL сравнивает
     строки по своим правилам: для него равны, например, любые два эмодзи."""
-    text = unicodedata.normalize('NFKC', name).casefold().replace('ё', 'е')
+    text = unicodedata.normalize('NFKC', name.translate(_JOINERS)).casefold().replace('ё', 'е')
     return hashlib.sha256(text.encode()).hexdigest()[:40]
 
 

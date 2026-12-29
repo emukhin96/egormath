@@ -251,3 +251,4 @@ body:has(.phone) { overscroll-behavior: none; }
 @media (max-width: 480px) { .pl { columns: 1; } }
 @media (prefers-reduced-motion: no-preference) { .bar i { animation: grow .5s ease-out; } }
 @keyframes grow { from { width: 0; } }
+.btn[data-busy], .lk[data-busy] { opacity: .6; transition: opacity .2s .3s; }

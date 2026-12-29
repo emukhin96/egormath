@@ -32,12 +32,12 @@
     const key = cls + '\n' + html;
     if (el.painted === key) return false;
     el.painted = key;
-    const focused = el.contains(document.activeElement) && document.activeElement.id;
+    const was = document.activeElement, focused = el.contains(was) && was.id, from = was?.selectionStart, to = was?.selectionEnd;
     el.className = cls;
     el.innerHTML = html;
     T.fit(el);
     const back = focused && document.getElementById(focused);
-    if (back) { back.focus({preventScroll: true}); back.setSelectionRange?.(back.value.length, back.value.length); }
+    if (back) { back.focus({preventScroll: true}); if (from != null) back.setSelectionRange?.(from, to); }
     return true;
   }
 

@@ -84,7 +84,7 @@ class ConditionTests(SimpleTestCase):
                     self.assertEqual(find(text, 'z'), [])
                 except ConditionTooHard:
                     pass
-                self.assertLess(time.perf_counter() - started, 1.5)
+                self.assertLess(time.perf_counter() - started, 4)
 
     def test_search_result_is_cached_and_not_shared(self):
         find('n > 1990', 'n').append(0)

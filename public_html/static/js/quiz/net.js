@@ -8,8 +8,8 @@
   'use strict';
   const wait = ms => new Promise(done => setTimeout(done, ms));
 
-  async function request(url, body, limit = 8000) {
-    const stop = new AbortController(), timer = setTimeout(() => stop.abort(), limit), sent = Date.now();
+  async function request(url, body, limit = 8000, stop = new AbortController()) {
+    const timer = setTimeout(() => stop.abort(), limit), sent = Date.now();
     try {
       const token = typeof document === 'undefined' ? '' : document.cookie.split('; ').find(c => c.startsWith('csrftoken='))?.slice(10);
       const response = await fetch(url, body === undefined
@@ -27,10 +27,11 @@
   /* Повторяет отправку, пока ответ не дойдёт или не пройдёт срок until
      (по часам сервера). null — срок прошёл. onRetry — связи нет, пробуем ещё */
   async function send(url, body, {until = Infinity, onRetry = () => {}, pause = 700} = {}) {
-    for (;;) {
+    // Первый запрос мог зависнуть при смене сети: повторяем раньше, чем ждём медленный ответ
+    for (let limit = 3000; ; limit = 8000) {
       const left = until - clock.now();
       if (left <= 0) return null;
-      try { return await request(url, body, Math.min(8000, Math.max(1000, left))); } catch { onRetry(); }
+      try { return await request(url, body, Math.min(limit, Math.max(1000, left))); } catch { onRetry(); }
       await wait(Math.min(pause, Math.max(0, until - clock.now())));
     }
   }
@@ -38,7 +39,7 @@
   /* everyMs — просить состояние и без изменений (пульт так сообщает, что он на связи) */
   function start({liveUrl, stateUrl, onState, onOffline = () => {}, everyMs = 0}) {
     const watch = live.watch(liveUrl);
-    let state = null, failures = 0, stopped = false, due = 0, busy = null, again = false, asked = 0;
+    let state = null, failures = 0, stopped = false, due = 0, busy = null, again = false, asked = 0, stop = null;
 
     function deadline(next) {
       const now = clock.now();
@@ -49,7 +50,7 @@
 
     async function load() {
       asked = Date.now();
-      const next = await request(stateUrl());
+      const next = await request(stateUrl(), undefined, failures ? 8000 : 3000, stop = new AbortController());
       if (stopped) return;
       failures = 0;
       state = next;
@@ -77,7 +78,9 @@
     (async () => { while (!stopped) { await step(); await wait(1000); } })();
     const timer = setInterval(() => { if (due && clock.now() >= due) { due = 0; refresh().catch(fail); } }, 50);
 
-    return {refresh: () => refresh().catch(fail), stop() { stopped = true; clearInterval(timer); }};
+    return {refresh: () => refresh().catch(fail),
+      /* После возвращения из фона прежний запрос мог зависнуть: начинаем новый */
+      restart() { stop?.abort(); return refresh().catch(() => {}); }, stop() { stopped = true; clearInterval(timer); }};
   }
 
   return {request, send, start};

@@ -24,7 +24,7 @@
       + `<div class="ct h mida">${a.hints.map((h, i) => `<b>${r.hints[i].price}</b><span>${tx(h)}</span><i>${some(r.hints[i].names, 3)}</i>`).join('')}</div>`,
     num: (q, a, r) => `<div class="mida"><p class="num">${V.right(q, a)}</p><p>${tx(a.explanation)}</p></div><p class="mid">Верно ${r.right} из ${r.total}</p>`,
     near: (q, a, r) => top(V.right(q, a), a.explanation)
-      + `<div class="lead mida">${r.best.map((p, i) => `<b>${i + 1}</b><span>${esc(p.name)}</span><span>${T.format(p.value)}</span><span>+${p.points}</span>`).join('')}</div>`,
+      + `<div class="lead mida">${r.best.map((p, i) => `<b>${i + 1}</b><span>${esc(p.name)}</span><span>${T.format(p.value, 6)}</span><span>+${p.points}</span>`).join('')}</div>`,
     est: (q, a, r) => top(r.best.length ? `Точнее всех ${esc(r.best[0].name)}` : 'Ответов нет', a.explanation) + (q.view === 'glass'
       ? `<div class="gs">${r.best.map(p => `<div>${D.glass(q, p.value, {w: 60, h: 190, exact: a.answer, fit: true})}<b>${esc(p.name)}</b><span>+${p.points}</span></div>`).join('')}</div>`
       : `<div class="mida">${D.ruler(q, null, {all: r.all, exact: a.answer})}</div><div class="names">${r.best.slice(0, 3).map(p => `<span>${esc(p.name)} +${p.points}</span>`).join('')}</div>`),

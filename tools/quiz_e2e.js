@@ -663,6 +663,88 @@ if (!part || part === 'game') {
     assert.deepEqual(panel.errors, []);
   });
 
+  test('быстрые и поздние нажатия на пульте', async () => {
+    const panel = await host(), code = await launch(panel, [Q.tf, {...Q.one, seconds: 6}, Q.num], 'Быстрые нажатия');
+    const [anna, lev] = await Promise.all(['Аня', 'Лев', 'Мариам', 'Нарек'].map(name => phone(code, name)));
+    const names = () => panel.locator('.pl').first().locator('li').count();
+    const twice = async (target, pause) => {
+      const b = await target.boundingBox(), x = b.x + b.width / 2, y = b.y + b.height / 2;
+      await panel.mouse.click(x, y);
+      await panel.waitForTimeout(pause);
+      await panel.mouse.click(x, y);
+    };
+    await panel.getByText('4 из 30').waitFor();
+    // Список сдвигается под курсор: второй клик не должен удалить следующего
+    await twice(panel.getByRole('button', {name: 'Удалить: Мариам'}), 200);
+    await panel.getByText('3 из 30').waitFor();
+    await panel.waitForTimeout(1500);
+    assert.equal(await names(), 3);
+    await panel.getByRole('button', {name: 'Удалить: Нарек'}).click();
+    await panel.getByText('2 из 30').waitFor();
+
+    await button(panel, 'Начать').click();
+    await button(anna, 'Верно').waitFor();
+    // Пока кнопка нажата, приходит ответ: нажатие не теряется
+    const shut = await button(panel, 'Закрыть приём').boundingBox();
+    await panel.mouse.move(shut.x + 20, shut.y + 10);
+    await panel.mouse.down();
+    await button(anna, 'Верно').click();
+    await see(anna, 'Ответ принят');
+    await panel.waitForTimeout(1500);
+    await panel.mouse.up();
+    await see(panel, 'Верно 0 из 2');
+    await panel.waitForTimeout(700);
+    // Два клика «Дальше» — один шаг, таблица остаётся
+    await twice(button(panel, 'Дальше'), 200);
+    await panel.waitForTimeout(1500);
+    await see(panel, 'Следующий вопрос');
+    await button(panel, 'Дальше').click();
+    // Время вышло при открытом вопросе «Завершить игру?»: подтверждение всё равно действует
+    await button(anna, 'В 9').waitFor();
+    await button(panel, 'Завершить игру').click();
+    await see(panel, 'Вопрос 2 не будет засчитан');
+    await see(panel, 'Вернуться в игру будет нельзя');
+    await button(panel, 'Завершить').click();
+    await see(panel, 'Итоги');
+    await see(lev, 'Верно 0 из 2');
+    await close([anna, lev]);
+    assert.deepEqual(panel.errors, []);
+  });
+
+  test('подтверждение не пропадает, пока идёт прошлая команда', async () => {
+    const panel = await host(), code = await launch(panel, [Q.tf, Q.num], 'Медленная связь');
+    const [anna, lev] = await Promise.all(['Аня', 'Лев'].map(name => phone(code, name)));
+    await button(panel, 'Начать').click();
+    await button(anna, 'Верно').waitFor();
+    await panel.route('**/command/', async route => { await new Promise(r => setTimeout(r, 1500)); await route.continue(); });
+    await button(panel, 'Закрыть приём').click();
+    await button(panel, 'Завершить игру').click();
+    await button(panel, 'Завершить').click();
+    await see(panel, 'Итоги');
+    await close([anna, lev]);
+  });
+
+  test('телефон показывает отправку, зависший запрос не держит ответ', async () => {
+    const panel = await host(), code = await launch(panel, [{...Q.hint, seconds: 20}, Q.one], 'Зависший запрос');
+    const [anna, lev] = await Promise.all(['Аня', 'Лев'].map(name => phone(code, name)));
+    await button(panel, 'Начать').click();
+    // Курсор остаётся на месте, когда открывается подсказка
+    await anna.getByLabel('Ответ').fill('6');
+    await anna.keyboard.press('Home');
+    await see(anna, 'Это точный квадрат');
+    await anna.keyboard.type('3');
+    assert.equal(await anna.getByLabel('Ответ').inputValue(), '36');
+    let hung = 0;
+    await anna.route('**/answer/', route => { if (hung++) return route.continue(); });
+    const started = Date.now();
+    await button(anna, 'Ответить').click();
+    await see(anna, 'Отправляем…');
+    await see(anna, '36');
+    await see(anna, 'Ответ принят');
+    assert.ok(Date.now() - started < 5500, `ответ дошёл через ${Date.now() - started} мс`);
+    await close([panel, anna, lev]);
+  });
+
   test('S48: ведущий пропал — телефоны ждут его, потом играют дальше', async () => {
     const panel = await host(), code = await launch(panel, [Q.tf, Q.num], 'Без ведущего');
     const [anna, lev] = await Promise.all(['Аня', 'Лев'].map(name => phone(code, name)));
