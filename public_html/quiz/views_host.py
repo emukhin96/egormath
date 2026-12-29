@@ -1,18 +1,21 @@
-"""Страницы ведущего: вход, наборы, редактор."""
+"""Страницы ведущего: вход, наборы, редактор, пульт."""
 import json
+from datetime import timedelta
 
 from django.contrib.auth import views as auth_views
 from django.db.models import Prefetch
 from django.http import FileResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
+from django.utils import timezone
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_GET, require_POST
 
 from accounts.decorators import teacher_required
+from livefile import files as livefiles
 
-from . import images, kinds, sets
+from . import engine, images, kinds, payload, players, sets
 from .condition import find
-from .models import Kind, Question, QuizImage, QuizSet
+from .models import ONLINE_FOR, Game, Kind, Participant, Question, QuizImage, QuizSet
 
 
 class LoginView(auth_views.LoginView):
@@ -48,7 +51,13 @@ def index(request):
     for quiz_set in quiz_sets:
         problems = [question.problems for question in quiz_set.questions.all()]
         quiz_set.total, quiz_set.broken = len(problems), sum(map(bool, problems))
-    return render(request, 'quiz/sets.html', {'quiz_sets': quiz_sets})
+    return render(request, 'quiz/sets.html', {'quiz_sets': quiz_sets, 'games': _open_games(request.user)})
+
+
+def _open_games(user):
+    """Незаконченные игры: закрытый пульт нужно чем-то открыть снова."""
+    rows = Game.objects.filter(host=user).exclude(phase__in=engine.ENDED).values_list('pk', flat=True)
+    return [game for game in map(engine.tick, rows) if game.phase not in engine.ENDED]
 
 
 @teacher_required
@@ -148,3 +157,75 @@ def image(request, token):
     response['Cache-Control'] = 'public, max-age=31536000, immutable'
     response['X-Content-Type-Options'] = 'nosniff'
     return response
+
+
+# --- Игра ---
+
+def _own_game(request, pk, now):
+    get_object_or_404(Game.objects.only('pk'), pk=pk, host=request.user)
+    return engine.tick(pk, now)
+
+
+@teacher_required
+@require_POST
+def launch(request, pk):
+    """Новая игра с копией вопросов (S19)."""
+    quiz_set = _own_set(request, pk)
+    mode = request.POST.get('scoring')
+    try:
+        game = engine.create_game(quiz_set, Game.Invite.SHARED,
+                                  mode if mode in Game.Scoring.values else Game.Scoring.SPEED)
+    except engine.NotReady:
+        return redirect('set_edit', pk)
+    return redirect('host', game.pk)
+
+
+@teacher_required
+@never_cache
+@require_GET
+def host(request, pk):
+    game = _own_game(request, pk, timezone.now())
+    return render(request, 'quiz/host.html', {'game': game, 'config': {
+        'live': livefiles.url('quiz-host', game.pk), 'base': f'/host/{game.pk}/',
+        'screen': f'/screen/{game.screen_token}/', 'link': request.build_absolute_uri(f'/{game.code}'),
+        'set': game.source_id and f'/sets/{game.source_id}/launch/', 'scoring': game.scoring}})
+
+
+@teacher_required
+@never_cache
+@require_GET
+def host_state(request, pk):
+    """Пульт спрашивает состояние не реже раза в 10 секунд — это и есть его связь."""
+    now = timezone.now()
+    game = _own_game(request, pk, now)
+    if game.host_seen_at is None or now - game.host_seen_at > timedelta(seconds=5):
+        lost = game.host_seen_at is None or now - game.host_seen_at > ONLINE_FOR
+        Game.objects.filter(pk=pk).update(host_seen_at=now)
+        if lost:
+            engine.touch(game, 'quiz')
+    return JsonResponse(payload.host(game, now))
+
+
+@teacher_required
+@require_POST
+def host_command(request, pk):
+    now = timezone.now()
+    game = _own_game(request, pk, now)
+    try:
+        data = _json(request)
+        if not isinstance(data, dict):
+            raise sets.BadPayload('нужен объект')
+        if data.get('name') == 'remove':
+            participant = get_object_or_404(Participant, game=game, pk=_pk(data.get('participant')))
+            players.remove(participant, now)
+        else:
+            engine.command(pk, data.get('name'), data.get('phase'), data.get('round_no'), now)
+    except ValueError:
+        return JsonResponse({'error': 'неизвестная команда'}, status=400)
+    return JsonResponse(payload.host(engine.tick(pk, now), now))
+
+
+def _pk(value):
+    if type(value) is not int or not 0 < value < 2 ** 63:
+        raise sets.BadPayload('нужен номер участника')
+    return value

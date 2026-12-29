@@ -44,6 +44,7 @@
     <button class="btn o" data-do="close">Оставить</button>
   </div>
 </dialog>
+{% include "quiz/launch.html" %}
 <form id="post" method="post" hidden>{% csrf_token %}</form>
 {% endblock %}
 {% block scripts %}
@@ -52,5 +53,6 @@
 <script defer src="{% static 'js/quiz/text.js' %}"></script>
 <script defer src="{% static 'js/quiz/draw.js' %}"></script>
 <script defer src="{% static 'js/quiz/draft.js' %}"></script>
+<script defer src="{% static 'js/quiz/launch.js' %}"></script>
 <script defer src="{% static 'js/quiz/editor.js' %}"></script>
 {% endblock %}

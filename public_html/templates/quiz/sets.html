@@ -3,6 +3,14 @@
 {% block title %}Наборы{% endblock %}
 {% block content %}
 <main class="page">
+  {% if games %}
+  <h1 class="big">Идут сейчас</h1>
+  <ul class="sets">
+    {% for game in games %}
+    <li><a href="{% url 'host' game.pk %}"><b>{{ game.title }}</b><span class="s">{{ game.get_phase_display }}, код {{ game.code }}</span></a><a class="btn" href="{% url 'host' game.pk %}">Открыть пульт</a></li>
+    {% endfor %}
+  </ul>
+  {% endif %}
   <div class="row">
     <h1 class="big">Наборы</h1>
     <form method="post" action="{% url 'set_new' %}">{% csrf_token %}<button class="btn">Создать</button></form>
@@ -15,8 +23,7 @@
         <span class="s">{% if quiz_set.total %}{{ quiz_set.total }} {{ quiz_set.total|plural_ru:'вопрос,вопроса,вопросов' }}{% if quiz_set.broken %}, {{ quiz_set.broken }} {{ quiz_set.broken|plural_ru:'ошибка,ошибки,ошибок' }}{% endif %}{% else %}Нет вопросов{% endif %}</span>
       </a>
       {% if quiz_set.is_ready %}
-      {# Игра появится на третьем этапе плана #}
-      <button class="btn" disabled title="Игра появится на следующем этапе">Запустить</button>
+      <button class="btn" data-launch="{% url 'launch' quiz_set.pk %}">Запустить</button>
       {% else %}
       <a class="btn o" href="{% url 'set_edit' quiz_set.pk %}">{% if quiz_set.total %}Исправить{% else %}Заполнить{% endif %}</a>
       {% endif %}
@@ -26,4 +33,6 @@
     {% endfor %}
   </ul>
 </main>
+{% include "quiz/launch.html" %}
 {% endblock %}
+{% block scripts %}{% load static %}<script defer src="{% static 'js/quiz/launch.js' %}"></script>{% endblock %}

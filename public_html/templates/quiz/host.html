@@ -1,0 +1,31 @@
+{% extends "quiz/base.html" %}
+{% load static %}
+{% block title %}{{ game.title }}{% endblock %}
+{% block styles %}<link rel="stylesheet" href="{% static 'vendor/katex/katex.min.css' %}">{% endblock %}
+{% block content %}
+<main class="page panel">
+  <p class="note" id="offline" role="alert" hidden>Нет связи. Проверьте интернет, игра сохранена.</p>
+  <div id="view"></div>
+</main>
+<dialog class="card" id="ask">
+  <h2 class="mid"></h2>
+  <p></p>
+  <div class="btns">
+    <button class="btn x" data-do="yes"></button>
+    <button class="btn o" data-do="no">Оставить</button>
+  </div>
+</dialog>
+<dialog class="card" id="people"><div></div><button class="btn o" data-do="shut">Закрыть</button></dialog>
+<form id="post" method="post" hidden>{% csrf_token %}<input name="scoring" value="{{ game.scoring }}"></form>
+{% endblock %}
+{% block scripts %}
+{{ config|json_script:'config' }}
+<script defer src="{% static 'vendor/katex/katex.min.js' %}"></script>
+<script defer src="{% static 'js/livefile.js' %}"></script>
+<script defer src="{% static 'js/quiz/text.js' %}"></script>
+<script defer src="{% static 'js/quiz/draw.js' %}"></script>
+<script defer src="{% static 'js/quiz/clock.js' %}"></script>
+<script defer src="{% static 'js/quiz/view.js' %}"></script>
+<script defer src="{% static 'js/quiz/net.js' %}"></script>
+<script defer src="{% static 'js/quiz/host.js' %}"></script>
+{% endblock %}

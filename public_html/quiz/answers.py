@@ -1,0 +1,39 @@
+"""Приём ответа (docs/system/game/states.md, S94–S101, S131)."""
+from django.db import transaction
+
+from . import engine, kinds
+from .models import Answer, Game, Participant
+
+
+def submit(participant, round_no, raw, now):
+    """``accepted``, ``late``, ``early`` или код ``kinds.AnswerError``.
+
+    ``now`` — время получения запроса. Засчитан первый ответ: повтор
+    подтверждается, но ничего не меняет, даже если приём уже закрыт.
+    """
+    rnd = participant.game.rounds.filter(no=round_no).first() if type(round_no) is int else None
+    if rnd is None or rnd.opens_at is None:
+        return 'late'
+    try:
+        value = kinds.clean_answer(rnd.snapshot, raw)
+        # До блокировки: проверка контрпримера бывает заметной
+        correct, problem = kinds.is_correct(rnd.snapshot, value), None
+    except kinds.AnswerError as error:
+        problem = error.code
+    with transaction.atomic():
+        game = engine.lock(participant.game_id)
+        if rnd.answers.filter(participant=participant).exists():
+            return 'accepted'
+        if (game.phase, game.round_no) != (Game.Phase.QUESTION, rnd.no) or now >= rnd.closes_at:
+            return 'late'
+        if now < rnd.opens_at:
+            return 'early'
+        if problem:
+            return problem
+        if not game.participants.filter(pk=participant.pk, status=Participant.Status.JOINED).exists():
+            return 'late'
+        Answer.objects.create(round=rnd, participant=participant, value=value, received_at=now,
+                              elapsed_ms=engine.elapsed_ms(rnd, now), correct=correct)
+        if not engine.close_if_all_in(game, now):
+            engine.touch(game, 'quiz-host')
+    return 'accepted'

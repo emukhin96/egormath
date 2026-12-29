@@ -57,8 +57,8 @@
     const m = s.match(/^(-?\d{1,30})\/(\d{1,30})$/);
     return m && +m[2] ? m[1] / m[2] : null;
   }
-  function format(n) {
-    const [whole, part] = String(Math.round(n * 1000) / 1000).split('.');
+  function format(n, digits = 3) {
+    const ten = 10 ** digits, [whole, part] = String(Math.round(n * ten) / ten).split('.');
     return whole.replace(/\B(?=(\d{3})+$)/g, ' ') + (part ? ',' + part : '');
   }
   function plural(n, one, few, many) {

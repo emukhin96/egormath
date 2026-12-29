@@ -1,0 +1,10 @@
+<dialog class="card" id="launch">
+  <form method="post">{% csrf_token %}
+    <h2 class="mid">Новая игра</h2>
+    <fieldset class="choice"><legend>Очки</legend>
+      <label class="check"><input type="radio" name="scoring" value="speed" checked> За скорость</label>
+      <label class="check"><input type="radio" name="scoring" value="exact"> За точность</label>
+    </fieldset>
+    <div class="btns"><button class="btn">Создать</button><button class="btn o" type="button" data-shut>Отмена</button></div>
+  </form>
+</dialog>

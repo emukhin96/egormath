@@ -12,7 +12,8 @@ from django.conf import settings
 from django.test import SimpleTestCase
 
 ROOT = Path(settings.SITE_ROOT)
-PENDING = {f'S{n}' for n in range(1, 133)} - {f'S{n}' for n in (*range(1, 19), 20, 21, *range(111, 118), 119, 121, 123, 128)}
+DONE = (*range(1, 61), *range(64, 71), *range(73, 78), *range(86, 109), *range(111, 118), 119, 121, 123, 128, 129, 130, 131, 132)
+PENDING = {f'S{n}' for n in range(1, 133)} - {f'S{n}' for n in DONE}
 
 
 def map_states():

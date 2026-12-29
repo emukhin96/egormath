@@ -4,8 +4,13 @@
 копируется в раунд (``Round.snapshot``), поэтому правка набора не меняет
 созданных игр (L7, L16).
 """
+from datetime import timedelta
+
 from django.conf import settings
 from django.db import models
+
+# Телефон напоминает о себе раз в 10 секунд; молчит дольше — связи нет (S90)
+ONLINE_FOR = timedelta(seconds=25)
 
 
 class QuizImage(models.Model):
@@ -164,6 +169,9 @@ class Participant(models.Model):
         verbose_name_plural = 'Участники'
         ordering = ['pk']
         constraints = [models.UniqueConstraint(fields=['game', 'name_key'], name='quiz_participant_name')]
+
+    def is_online(self, now):
+        return self.status == self.Status.JOINED and self.seen_at is not None and now - self.seen_at <= ONLINE_FOR
 
 
 class Answer(models.Model):

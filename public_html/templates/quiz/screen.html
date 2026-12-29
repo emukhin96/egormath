@@ -1,0 +1,19 @@
+{% extends "quiz/base.html" %}
+{% load static %}
+{% block title %}{{ game.title }}{% endblock %}
+{% block styles %}<link rel="stylesheet" href="{% static 'vendor/katex/katex.min.css' %}">{% endblock %}
+{% block body_class %}stage{% endblock %}
+{% block header %}{% endblock %}
+{% block content %}<main class="scr"><div id="view"></div></main>{% endblock %}
+{% block scripts %}
+<template id="invite"><div class="row top-row"><div><p class="big">{{ link }}</p><p>{{ game.title }}</p><p id="door"></p></div><div class="qr" role="img" aria-label="QR-код игры">{{ qr|safe }}</div></div></template>
+{{ config|json_script:'config' }}
+<script defer src="{% static 'vendor/katex/katex.min.js' %}"></script>
+<script defer src="{% static 'js/livefile.js' %}"></script>
+<script defer src="{% static 'js/quiz/text.js' %}"></script>
+<script defer src="{% static 'js/quiz/draw.js' %}"></script>
+<script defer src="{% static 'js/quiz/clock.js' %}"></script>
+<script defer src="{% static 'js/quiz/view.js' %}"></script>
+<script defer src="{% static 'js/quiz/net.js' %}"></script>
+<script defer src="{% static 'js/quiz/screen.js' %}"></script>
+{% endblock %}
