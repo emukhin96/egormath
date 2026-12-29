@@ -26,6 +26,7 @@
     <div class="scr"><div></div></div>
     <h2 class="s">Телефон</h2>
     <div class="ph"><div></div></div>
+    <p class="s" id="trial" role="status"></p>
   </section>
 </main>
 <dialog class="card" id="conflict">
@@ -44,13 +45,16 @@
     <button class="btn o" data-do="close">Оставить</button>
   </div>
 </dialog>
+<template id="mask-help"><table>{% for example, hint in mask_help %}<tr><td><code>{{ example }}</code></td><td>{{ hint }}</td></tr>{% endfor %}</table></template>
 {% include "quiz/launch.html" %}
 <form id="post" method="post" hidden>{% csrf_token %}</form>
 {% endblock %}
 {% block scripts %}
 {{ state|json_script:'state' }}
 <script defer src="{% static 'vendor/katex/katex.min.js' %}"></script>
+<script defer src="{% static 'js/mask.js' %}"></script>
 <script defer src="{% static 'js/quiz/text.js' %}"></script>
+<script defer src="{% static 'js/quiz/maskform.js' %}"></script>
 <script defer src="{% static 'js/quiz/draw.js' %}"></script>
 <script defer src="{% static 'js/quiz/draft.js' %}"></script>
 <script defer src="{% static 'js/quiz/launch.js' %}"></script>

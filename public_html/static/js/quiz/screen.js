@@ -23,6 +23,7 @@
     hint: (q, a, r) => `<p class="num">${V.right(q, a)}</p><p>${tx(a.explanation)}</p>`
       + `<div class="ct h mida">${a.hints.map((h, i) => `<b>${r.hints[i].price}</b><span>${tx(h)}</span><i>${some(r.hints[i].names, 3)}</i>`).join('')}</div>`,
     num: (q, a, r) => `<div class="mida"><p class="num">${V.right(q, a)}</p><p>${tx(a.explanation)}</p></div><p class="mid">Верно ${r.right} из ${r.total}</p>`,
+    mask: (q, a, r) => `<div class="mida"><div class="big blank">${a.answer}</div><p>${tx(a.explanation)}</p></div><p class="mid">Верно ${r.right} из ${r.total}</p>`,
     near: (q, a, r) => top(V.right(q, a), a.explanation)
       + `<div class="lead mida">${r.best.map((p, i) => `<b>${i + 1}</b><span>${esc(p.name)}</span><span>${T.format(p.value, 6)}</span><span>+${p.points}</span>`).join('')}</div>`,
     est: (q, a, r) => top(r.best.length ? `Точнее всех ${esc(r.best[0].name)}` : 'Ответов нет', a.explanation) + (q.view === 'glass'

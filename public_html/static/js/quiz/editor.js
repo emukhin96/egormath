@@ -57,7 +57,16 @@
     }).join('')}</div>`;
   }
 
+  /* Поле в маску: вид и образец верного ответа, который автор заменит своим */
+  const FIELDS = {number: ['Число', '12'], expression: ['Выражение', '2a+3'], equation: ['Уравнение', 'y=x+5'], set: ['Набор чисел', '-2; 1'],
+    range: ['Промежуток', '(1;+\\infty)'], pair: ['Пара чисел', '(2; 3)'], choice: ['Выбор', '*да|нет'], order: ['По порядку', '1|2|3']};
   const BODY = {
+    mask: d => `<div><label>Верный ответ<input class="in" data-f="answer" data-tex maxlength="300" autocomplete="off" placeholder="$x=2$" value="${esc(d.answer)}"></label>
+        <button class="btn o" data-do="draft-mask">Создать маску</button></div>
+      <div><label>Маска<textarea class="in low code" data-f="mask" maxlength="2000" spellcheck="false" placeholder="$x=\${{number: 2}}">${esc(d.mask)}</textarea></label>
+        <div id="mask-note" role="status"></div>
+        <p class="s">Добавить поле</p><div class="kinds">${Object.entries(FIELDS).map(([k, [name]]) => `<button class="btn o" data-field="${k}">${name}</button>`).join('')}</div>
+        <details class="mask-help"><summary>Все виды полей</summary>${$('#mask-help').innerHTML}</details></div>`,
     tf: d => `<div><p class="lab">Верный ответ</p>${pressed('truth', {0: 'Верно', 1: 'Неверно'}, d.truth)}</div>`,
     one: d => rows(d, 'options', 'Вариант', 'верный', 'choice', true),
     poll: d => rows(d, 'options', 'Вариант', '', '', true),
@@ -81,6 +90,7 @@
     const d = cur();
     closeFormula();
     $('#preview').hidden = !d;
+    $('#trial').textContent = '';
     if (!d) { $('#form').innerHTML = ''; return; }
     const seconds = [...new Set([...SECONDS, d.seconds])].filter(Boolean).sort((a, b) => a - b);
     $('#form').innerHTML = `<div class="row"><h2 class="mid">${S.cur + 1} из ${S.drafts.length}</h2><div class="btns">
@@ -101,6 +111,7 @@
         ${d.kind === 'poll' ? '' : `<label class="check"><input type="checkbox" data-f="double" ${d.double ? 'checked' : ''}>Удвоить очки</label>`}</div>`;
     paintPicture();
     if (d.kind === 'ctr') askCondition(0);
+    if (d.kind === 'mask') askMask(0);
   }
 
   function paintPicture() {
@@ -127,6 +138,8 @@
       el.dataset.now = cls + html;
       el.className = cls;
       el.innerHTML = html;
+      T.maths(el);
+      if (el.querySelector('#trial-form')) startTrial();
       T.fit(el);
     }
     const bad = Draft.badFormulas(d);
@@ -168,6 +181,7 @@
     else if (f === 'parts') d.parts = value ? Math.trunc(+value) : null;
     else d[f] = value;
     if (f === 'condition') askCondition(400);
+    if (f === 'mask') askMask(400);
     changed();
   });
   document.addEventListener('change', e => {
@@ -208,6 +222,75 @@
       } catch (e) { show('Условие не проверено: нет связи или вход устарел'); }
     }, wait);
   }
+
+  /* --- Маска: разбор, создание и пробный ответ — на сервере --- */
+
+  const note = html => { if ($('#mask-note')) $('#mask-note').innerHTML = html; };
+  const NO_ANSWER = 'Сервер не ответил. Попробуйте ещё раз.';
+  function askMask(wait) {
+    clearTimeout(timer);
+    const no = ++asked, d = cur(), text = d.mask;
+    $('#trial').textContent = '';
+    note('');
+    if (!text.trim()) { d.shown = null; return paintPreview(); }
+    timer = setTimeout(async () => {
+      let shown;
+      try { shown = (await send('/sets/mask/', {mask: text})).data; } catch { shown = {problems: [NO_ANSWER]}; }
+      if (d.mask !== text) return;
+      d.shown = shown;
+      if (no !== asked || d !== cur()) return;
+      note(shown.problems.map(p => `<p class="err">${esc(p)}</p>`).join(''));
+      paintPreview();
+    }, wait);
+  }
+  async function draftMask(b) {
+    const d = cur(), before = d.mask;
+    if (!d.answer.trim()) { note('<p class="err">Сначала введите верный ответ</p>'); return $('[data-f=answer]').focus(); }
+    b.disabled = true;
+    let mask = null;
+    try { mask = (await send('/sets/mask/draft/', {answer: d.answer, text: d.text})).data.mask; } catch { /* скажем ниже */ }
+    b.disabled = false;
+    if (d !== cur() || d.kind !== 'mask') return;
+    if (!mask) return note(`<p class="err">${mask == null ? NO_ANSWER : 'По этому ответу маска не создаётся. Добавьте поле кнопкой ниже.'}</p>`);
+    putMask(mask);
+    if (before.trim() && before !== mask) { d.before = before; $('#mask-note').innerHTML = '<button class="lk" data-do="old-mask">Вернуть прежнюю маску</button>'; }
+  }
+  function putMask(mask) {
+    const area = $('[data-f=mask]');
+    area.value = mask;
+    area.dispatchEvent(new Event('input', {bubbles: true}));
+  }
+  /* Новое поле встаёт на место курсора, образец ответа выделен: его сразу заменяют */
+  function addField(kind) {
+    const area = $('[data-f=mask]'), at = area.selectionStart, sample = FIELDS[kind][1], start = `{{${kind}: `;
+    area.setRangeText(start + sample + '}}', at, area.selectionEnd);
+    area.focus();
+    area.setSelectionRange(at + start.length, at + start.length + sample.length);
+    area.dispatchEvent(new Event('input', {bubbles: true}));
+  }
+
+  const loadMath = () => library ??= new Promise((ok, no) => {
+    const script = document.createElement('script');
+    script.src = $('#editor').dataset.mathlive;
+    script.onload = ok;
+    script.onerror = no;
+    document.head.append(script);
+  }).catch(e => { library = null; throw e; });
+  async function startTrial() {
+    const form = $('#trial-form');
+    try { await loadMath(); } catch { /* останутся обычные поля */ }
+    if (form.isConnected) window.QuizMask.start(form);
+  }
+  const TRIAL = {right: 'Верно', wrong: 'Неверно', busy: NO_ANSWER, broken: 'Сначала исправьте маску'};
+  document.addEventListener('submit', async e => {
+    if (e.target.id !== 'trial-form') return;
+    e.preventDefault();
+    const d = cur(), text = d.mask;
+    window.QuizMask.hide();
+    let result = 'busy';
+    try { result = (await send('/sets/mask/check/', {mask: text, value: window.QuizMask.values(e.target)})).data.result; } catch { /* busy */ }
+    if (d === cur() && d.mask === text) $('#trial').textContent = TRIAL[result] || window.QuizMask.ERRORS[result];
+  });
 
   /* --- Запросы --- */
 
@@ -349,15 +432,7 @@
   async function openFormula() {
     const target = field?.isConnected ? field : $('#form [data-f=text]'), box = $('#formula');
     field = target;
-    library ??= new Promise((ok, no) => {
-      const script = document.createElement('script');
-      script.src = $('#editor').dataset.mathlive;
-      script.onload = ok;
-      script.onerror = no;
-      document.head.append(script);
-    });
-    try { await library; } catch {
-      library = null;
+    try { await loadMath(); } catch {
       box.innerHTML = '<p class="err">Окно формул не загрузилось. Формулу можно набрать текстом: $\\frac{1}{2}$</p>';
       box.hidden = false;
       return;
@@ -389,7 +464,7 @@
   /* --- Кнопки --- */
 
   const DO = {
-    save, formula: openFormula, insert: insertFormula, 'no-image': dropImage,
+    save, 'draft-mask': draftMask, 'old-mask'() { putMask(cur().before); }, formula: openFormula, insert: insertFormula, 'no-image': dropImage,
     cancel() { const {target} = cut; closeFormula(); target.focus(); },
     add() { S.drafts.push(Draft.blank('one')); S.cur = S.drafts.length - 1; S.removed = null; edited(); $('#form [data-f=text]').focus(); },
     up() { move(-1); },
@@ -427,6 +502,7 @@
     if (!b || b.disabled) return;
     if (b.dataset.do) DO[b.dataset.do](b);
     else if (b.dataset.set) set(b.dataset.set, b.dataset.value);
+    else if (b.dataset.field) addField(b.dataset.field);
     else if (b.dataset.open) { S.cur = +b.dataset.open; paint(); }
   });
   document.addEventListener('keydown', e => {

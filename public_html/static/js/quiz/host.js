@@ -18,7 +18,7 @@
       : q.options ? `<span class="chip a${q.kind === 'tf' ? (v ? 0 : 2) : v}">${q.kind === 'tf' ? q.options[v] : D.LETTERS[v]}</span>` : V.given(q, v);
     return shown + (p.correct == null ? '' : p.correct ? '<span class="ok" role="img" aria-label="верно">✓</span>' : '<span class="no" role="img" aria-label="неверно">✕</span>');
   }
-  const list = (s, right) => `<ul class="pl">${s.people.map(p => `<li><span>${esc(p.name)}</span><span>${p.online ? '' : '<span class="s">нет связи</span> '}${right(p)}</span></li>`).join('')}</ul>`;
+  const list = (s, right) => `<ul class="pl ${s.question?.kind === 'mask' ? 'tall' : ''}">${s.people.map(p => `<li><span>${esc(p.name)}</span><span>${p.online ? '' : '<span class="s">нет связи</span> '}${right(p)}</span></li>`).join('')}</ul>`;
   const removal = p => `<button class="lk" id="remove-${p.id}" data-remove="${p.id}" aria-label="Удалить: ${esc(p.name)}">Удалить</button>`;
   const button = (name, label, cls = '', off = false) => `<button class="btn ${cls}" id="do-${name}" data-command="${name}" ${off ? 'disabled' : ''}>${label}</button>`;
   const door = s => button(s.entry_open ? 'close_entry' : 'open_entry', s.entry_open ? 'Закрыть вход' : 'Открыть вход', 'o');
@@ -34,7 +34,7 @@
   function question(s) {
     const q = s.question;
     return `<div class="row"><span>${s.round_no} из ${s.rounds}</span><span class="mid" data-left></span></div><p>${tx(q.text)}</p>
-      ${q.kind === 'poll' ? '' : `<p>${V.rightLabel(q)} <b>${answer(q, s.answer)}</b></p>`}${list(s, p => given(p, q))}
+      ${q.kind === 'poll' ? '' : `<div class="para">${V.rightLabel(q)} <b>${answer(q, s.answer)}</b></div>`}${list(s, p => given(p, q))}
       <div class="btns">${button('close', 'Закрыть приём')}${ends}</div>`;
   }
   function review(s) {

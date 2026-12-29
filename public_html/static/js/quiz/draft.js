@@ -6,8 +6,8 @@
 })(typeof window === 'undefined' ? this : window, function (T) {
   'use strict';
   const KINDS = {one: 'Один вариант', tf: 'Верно или неверно', num: 'Число', near: 'Ближе всех', est: 'Прикидка',
-    poll: 'Опрос', err: 'Где ошибка', ctr: 'Контрпример', hint: 'Подсказки'};
-  const SECONDS = {tf: 15, one: 20, poll: 20, num: 45, near: 40, est: 30, err: 60, ctr: 60, hint: 40};
+    poll: 'Опрос', err: 'Где ошибка', ctr: 'Контрпример', hint: 'Подсказки', mask: 'Ответ по маске'};
+  const SECONDS = {tf: 15, one: 20, poll: 20, num: 45, near: 40, est: 30, err: 60, ctr: 60, hint: 40, mask: 60};
   const PARTS = {glass: 4, line: 10};
   const filled = list => list.filter(s => s.trim());
   const padded = (list, n) => [...list, ...Array(n).fill('')].slice(0, Math.max(n, list.length));
@@ -15,7 +15,7 @@
   const blank = kind => ({
     kind, text: '', seconds: SECONDS[kind], timed: false, double: false, explanation: '', image: null, problems: [],
     options: padded([], 4), choice: null, truth: null, steps: padded([], 6), wrong: null, hints: padded([], 5),
-    number: '', label: '', from: '0', to: '10', parts: PARTS.line, view: 'line', condition: '', domain: 'n',
+    number: '', label: '', from: '0', to: '10', parts: PARTS.line, view: 'line', condition: '', domain: 'n', answer: '', mask: '', shown: null,
   });
 
   /* Типы, у которых ответ — число, делят одно поле */
@@ -28,6 +28,7 @@
     err: d => chosen(d.steps, d.wrong),
     ctr: d => ({condition: d.condition, domain: d.domain}),
     hint: d => ({hints: filled(d.hints), answer: d.number}),
+    mask: d => ({answer: d.answer, mask: d.mask}),
     poll: d => ({options: filled(d.options)}),
   };
   /* Пустые поля выпадают, номер верного сдвигается вместе с ним */
@@ -41,7 +42,7 @@
     if (q.kind === 'tf') d.truth = a.answer;
     else if (q.kind === 'one' || q.kind === 'poll') { d.options = padded(a.options, 4); d.choice = a.answer ?? null; }
     else if (q.kind === 'err') { d.steps = padded(a.options, 6); d.wrong = a.answer; }
-    else if (q.kind === 'ctr') Object.assign(d, a);
+    else if (q.kind === 'ctr' || q.kind === 'mask') Object.assign(d, a);
     else {
       d.number = a.answer;
       if (q.kind === 'hint') d.hints = padded(a.hints, 5);
@@ -69,6 +70,7 @@
     if (d.kind === 'tf') q.options = ['Верно', 'Неверно'];
     if (d.kind === 'one' || d.kind === 'poll') q.options = atLeastTwo(d.options, 'Вариант').slice(0, 4);
     if (d.kind === 'err') q.options = atLeastTwo(d.steps, 'Строка').slice(0, 6);
+    if (d.kind === 'mask') Object.assign(q, {fields: d.shown?.fields || '', blank: d.shown?.blank || ''});
     if (d.kind === 'hint') Object.assign(q, {hints: atLeastTwo(d.hints, 'Подсказка').slice(0, 5), price: d.double ? 800 : 400});
     if (d.kind === 'est') {
       const from = T.number(d.from) ?? 0, to = T.number(d.to) ?? from + 1;
@@ -78,7 +80,7 @@
   }
 
   function badFormulas(d) {
-    const own = {one: d.options, poll: d.options, err: d.steps, hint: d.hints, est: [d.label]}[d.kind] || [];
+    const own = {one: d.options, poll: d.options, err: d.steps, hint: d.hints, est: [d.label], mask: [d.answer]}[d.kind] || [];
     return [d.text, ...own, d.explanation].flatMap(T.badFormulas);
   }
 

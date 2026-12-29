@@ -125,7 +125,7 @@ class SetTests(QuizCase):
         quiz_set.refresh_from_db()
         self.assertTrue(quiz_set.is_ready)
         self.assertEqual(list(quiz_set.questions.values_list('kind', flat=True)), Kind.values)
-        self.assertEqual([errors(sets.as_dict(q)) for q in quiz_set.questions.all()], [[]] * 9)
+        self.assertEqual([errors(sets.as_dict(q)) for q in quiz_set.questions.all()], [[]] * 10)
         self.assertContains(self.get('/'), 'Запустить')
 
     def test_s12_ready_set_stays_ready_and_shows_time(self):

@@ -18,7 +18,7 @@ from django.views.decorators.http import require_GET, require_POST
 from livefile import files as livefiles
 
 from . import answers, engine, payload, players
-from .models import Game, Participant
+from .models import Game, Kind, Participant
 
 COOKIE = 'quiz-player'
 COOKIE_AGE = 365 * 24 * 3600
@@ -53,7 +53,8 @@ def play(request, code):
     game = Game.objects.filter(code=code.upper()).first()
     if game is None:
         return render(request, 'quiz/no_game.html', status=404)
-    return render(request, 'quiz/play.html', {'game': game, 'config': {
+    return render(request, 'quiz/play.html', {'game': game, 'has_masks': any(
+        r.snapshot['kind'] == Kind.MASK for r in game.rounds.all()), 'config': {
         'code': game.code, 'live': livefiles.url('quiz', game.pk), 'base': f'/g/{game.code}/'}})
 
 

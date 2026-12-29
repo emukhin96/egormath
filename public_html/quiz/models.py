@@ -59,6 +59,7 @@ class Kind(models.TextChoices):
     ERROR = 'err', 'Где ошибка'
     COUNTER = 'ctr', 'Контрпример'
     HINTS = 'hint', 'Подсказки'
+    MASK = 'mask', 'Ответ по маске'
     POLL = 'poll', 'Опрос'
 
 

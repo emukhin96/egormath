@@ -136,12 +136,12 @@ class PublicTests(SimpleTestCase):
     def test_no_secrets_before_review(self):
         """Верный ответ, пояснение, условие и закрытые подсказки не уходят на экраны."""
         secrets = {'num': ['12,5', '25/2'], 'near': ['604'], 'est': ['3/8', '0.375', 'label'],
-                   'ctr': ['простое(', 'condition'], 'hint': ['квадрат', 'чётное', '36']}
+                   'ctr': ['простое(', 'condition'], 'hint': ['квадрат', 'чётное', '36'], 'mask': ['-2', '{{']}
         for kind in Kind.values:
             with self.subTest(kind):
                 q = {**sample(kind), 'text': 'Текст'}
                 text = json.dumps(kinds.public(q, 1), ensure_ascii=False)
-                for secret in ['answer', 'explanation', 'Пояснение', *secrets.get(kind, [])]:
+                for secret in ['"answer"', 'explanation', 'Пояснение', *secrets.get(kind, [])]:
                     self.assertNotIn(secret, text)
 
     def test_public_fields(self):

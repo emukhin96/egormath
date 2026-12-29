@@ -7,10 +7,11 @@ from .samples import SAMPLES, sample
 from .test_engine import GameCase, P, at
 from .test_sets import GAME, QuizCase
 
-WRONG = {'tf': 0, 'one': 0, 'num': '7', 'near': '5', 'est': 0.1, 'err': 0, 'ctr': '1', 'hint': '7', 'poll': 0}
-RIGHT = {'tf': 1, 'one': 1, 'num': '12.5', 'near': '604800', 'est': 0.375, 'err': 2, 'ctr': '40', 'hint': '36', 'poll': 1}
+WRONG = {'tf': 0, 'one': 0, 'num': '7', 'near': '5', 'est': 0.1, 'err': 0, 'ctr': '1', 'hint': '7', 'mask': {'a_s1': '3'}, 'poll': 0}
+RIGHT = {'tf': 1, 'one': 1, 'num': '12.5', 'near': '604800', 'est': 0.375, 'err': 2, 'ctr': '40', 'hint': '36', 'mask': {'a_s1': '1;-2'}, 'poll': 1}
 # Чего во время вопроса на телефоне и общем экране быть не должно
 SECRETS = {'num': ['12,5', '12.5'], 'near': ['604'], 'est': ['3/8', '0.375'], 'ctr': ['простое(', '40'],
+           'mask': ['-2; 1', '1;-2', '{{'],
            'hint': ['квадрат', 'Сумма', 'чётное', '36']}
 
 

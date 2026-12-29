@@ -1,5 +1,5 @@
 // Сквозная проверка викторин в настоящем браузере. Запуск из корня проекта:
-//   node tools/quiz_e2e.js [--part editor|play|game] [--shots каталог]
+//   node tools/quiz_e2e.js [--part editor|play|game|mask] [--shots каталог]
 // Нужен Playwright. Сервер, база и media — свои, во временном каталоге.
 const {test, before, after} = require('node:test');
 const assert = require('node:assert/strict');
@@ -761,5 +761,157 @@ if (!part || part === 'game') {
     await button(panel, 'Завершить').click();
     await see(anna, 'Верно 0 из 1');
     await close([anna, lev]);
+  });
+}
+
+/* Ввод в поле формулы. Первые доли секунды после щелчка MathLive не принимает клавиши */
+const typeMath = async (page, i, value, root = '#mask') => { await page.locator(`${root} math-field`).nth(i).click({position: {x: 20, y: 24}}); await page.waitForTimeout(350); await page.keyboard.type(value, {delay: 20}); };
+
+if (!part || part === 'mask') {
+  test('редактор: маска по ответу, правка, предпросмотр и пробный ответ', async () => {
+    const page = await host();
+    await newSet(page, 'Маски');
+    await button(page, 'Ответ по маске').click();
+    await text(page).fill('Решите уравнение $2x+1=5$');
+    await button(page, 'Создать маску').click();
+    await see(page, 'Сначала введите верный ответ');
+    await page.getByLabel('Верный ответ').fill('$x=2$');
+    await button(page, 'Создать маску').click();
+    const area = page.locator('[data-f=mask]');
+    await page.waitForFunction(() => document.querySelector('[data-f=mask]').value.includes('{{'));
+    await page.locator('.ph math-field').waitFor();
+    await typeMath(page, 0, '2', '#trial-form');
+    await button(page, 'Проверить').click();
+    await page.locator('#trial').filter({hasText: /^Верно$/}).waitFor();
+    await shot(page, 'mask-editor');
+    await typeMath(page, 0, '7', '#trial-form');
+    await button(page, 'Проверить').click();
+    await page.locator('#trial').filter({hasText: /^Неверно$/}).waitFor();
+
+    // Ручная правка: ошибка видна сразу, поле добавляется кнопкой с выделенным образцом
+    await area.fill('Ответ {{число: 2}}');
+    await page.locator('#mask-note .err').waitFor();
+    await area.fill('Сторона ');
+    await button(page, 'Число').last().click();
+    await page.keyboard.type('10');
+    assert.equal(await area.inputValue(), 'Сторона {{number: 10}}');
+    await page.locator('#preview .scr').getByText('Сторона').waitFor();
+    await page.getByLabel('Верный ответ').fill('10 см');
+    await button(page, 'Создать маску').click();
+    await button(page, 'Вернуть прежнюю маску').click();
+    assert.equal(await area.inputValue(), 'Сторона {{number: 10}}');
+    await save(page);
+    await button(page, 'Запустить').waitFor();
+    await page.reload();
+    await page.locator('.ph math-field').waitFor();
+    assert.equal(await page.locator('[data-f=mask]').inputValue(), 'Сторона {{number: 10}}');
+    assert.deepEqual(page.errors, []);
+    await page.context().close();
+  });
+
+  test('S133 S135 S137: игра с масками на трёх экранах', async () => {
+    const mask = (t, m) => ({kind: 'mask', text: t, data: {answer: '', mask: m}});
+    const panel = await host(), code = await launch(panel, [
+      mask('Решите уравнение $x^2+x-2=0$', '$x_1=$ {{number: -2}}, $x_2=$ {{number: 1}}'),
+      mask('Раскройте скобки: $(a+1)^2$ и выберите знак', '{{expression: a^2+2a+1}} {{compare: >}} $0$ при $a>0$'),
+      mask('Решите неравенство $x^2>25$', '$x\\in$ {{range: (-\\infty;-5)\\cup(5;+\\infty)}}'),
+      mask('Заполните таблицу и расставьте по возрастанию', '| $n$ | 2 | 3 |\n|---|---|---|\n| $n^2$ | {{number: 4}} | {{number: 9}} |\n{{order: $\\sqrt{2}$|$1{,}5$|$2$}}')], 'Маски в игре');
+    const popup = panel.context().waitForEvent('page');
+    await panel.getByRole('link', {name: 'Общий экран'}).click();
+    const screen = await popup;
+    await screen.setViewportSize({width: 1280, height: 720});
+    const [anna, lev] = await Promise.all(['Аня', 'Лев'].map(name => phone(code, name, {width: 360, height: 640})));
+    await button(panel, 'Начать').click();
+    await anna.locator('#mask math-field').first().waitFor();
+    await screen.locator('.mask-blank').first().waitFor();
+    await shot(screen, 'mask-screen');
+    await typeMath(anna, 0, '-2');
+    await anna.waitForTimeout(600);
+    await shot(anna, 'mask-keyboard');
+    await button(anna, 'Ответить').click();
+    await see(anna, 'Заполните все поля');
+    await typeMath(anna, 1, '1+');
+    await button(anna, 'Ответить').click();
+    await see(anna, 'Ответ не читается. Проверьте запись.');
+    await fits(anna);
+    await shot(anna, 'mask-unreadable');
+    await anna.locator('#mask math-field').nth(1).click({position: {x: 20, y: 24}});
+    await anna.waitForTimeout(350);
+    await anna.keyboard.press('End');
+    await anna.keyboard.press('Backspace');
+    // Связь пропала: набранное остаётся, ответ уходит сам
+    await anna.context().setOffline(true);
+    await button(anna, 'Ответить').click();
+    await see(anna, 'Нет связи. Отправляем ещё раз…');
+    await anna.context().setOffline(false);
+    await see(anna, 'Ответ принят');
+    await panel.locator('.pl li').filter({hasText: 'Аня'}).getByLabel('верно', {exact: true}).waitFor();
+    await typeMath(lev, 0, '2');
+    await typeMath(lev, 1, '-1');
+    await shot(panel, 'mask-host');
+    await button(lev, 'Ответить').click();
+    await see(anna, 'Верный ответ только у вас');
+    await see(lev, 'Неверно');
+    await fits(lev);
+    await see(screen, 'Верно 1 из 2');
+    await shot(screen, 'mask-review'); await shot(lev, 'mask-wrong');
+
+    const next = async () => { await button(panel, 'Дальше').click(); await see(panel, 'Следующий вопрос'); await button(panel, 'Дальше').click(); };
+    await next();
+    for (const page of [anna, lev]) {
+      await page.locator('#mask select').waitFor();
+      await typeMath(page, 0, page === anna ? '(a+1)(a+1)' : 'a^2');
+      await page.locator('#mask select').selectOption('>');
+      await button(page, 'Ответить').click();
+    }
+    await see(anna, 'Верный ответ только у вас');
+    await next();
+    for (const page of [anna, lev]) {
+      await page.locator('#mask math-field').waitFor();
+      await typeMath(page, 0, page === anna ? 'x>5' : '5');
+      if (page === anna) await shot(anna, 'mask-range');
+      await button(page, 'Ответить').click();
+    }
+    await see(lev, 'Неверно');
+    await shot(panel, 'mask-host-range');
+    await next();
+    await anna.locator('.mask-order-item').first().waitFor();
+    await shot(anna, 'mask-table'); await shot(screen, 'mask-table-screen');
+    await fits(anna);
+    await typeMath(anna, 0, '4');
+    await typeMath(anna, 1, '9');
+    const order = () => anna.locator('.mask-order-item').evaluateAll(all => all.map(li => li.querySelector('annotation')?.textContent.replace(/\\displaystyle /, '')));
+    const target = ['\\sqrt{2}', '1{,}5', '2'];
+    for (let i = 0; i < 3; i++) {
+      for (let at = (await order()).indexOf(target[i]); at > i; at--) await anna.locator('.mask-order-item').nth(at).getByRole('button', {name: 'Выше'}).click();
+    }
+    await button(anna, 'Ответить').click();
+    await see(anna, 'Ответ принят');
+    await button(panel, 'Закрыть приём').click();
+    await see(anna, 'Верный ответ только у вас');
+    await button(panel, 'Дальше').click();
+    await see(lev, 'Верно 0 из 4');
+    await fits(lev);
+    await shot(lev, 'mask-summary');
+    await close([anna, lev]);
+    assert.deepEqual(panel.errors, []);
+  });
+
+  test('без библиотеки формул поля остаются', async () => {
+    const panel = await host(), code = await launch(panel, [{kind: 'mask', text: 'Сколько?', data: {answer: '', mask: '{{number: 12,5}}'}}, Q.tf], 'Без библиотеки');
+    const anna = await phone(code, null), lev = await phone(code, 'Лев');
+    await anna.route('**/mathlive*.js', route => route.abort());
+    await anna.reload();
+    await anna.getByLabel('Ваше имя').fill('Аня');
+    await button(anna, 'Войти').click();
+    await see(anna, 'Ждём начала');
+    await button(panel, 'Начать').click();
+    await anna.locator('#mask input:visible').fill('12,5');
+    await button(anna, 'Ответить').click();
+    await see(anna, 'Ответ принят');
+    await typeMath(lev, 0, '12,5');
+    await button(lev, 'Ответить').click();
+    await see(panel, 'Верно 2 из 2');
+    await close([panel, anna, lev]);
   });
 }

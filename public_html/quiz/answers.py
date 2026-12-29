@@ -1,8 +1,12 @@
-"""Приём ответа (docs/system/game/states.md, S94–S101, S131)."""
+"""Приём ответа (docs/system/game/states.md, S94–S101, S131–S138)."""
+import hashlib
+import json
+
+from django.core.cache import caches
 from django.db import transaction
 
 from . import engine, kinds
-from .models import Answer, Game, Participant
+from .models import Answer, Game, Kind, Participant
 
 
 def submit(participant, round_no, raw, now):
@@ -20,6 +24,7 @@ def submit(participant, round_no, raw, now):
         correct, problem = kinds.is_correct(rnd.snapshot, value), None
     except kinds.AnswerError as error:
         problem = error.code
+    now = _first_received(rnd, participant, raw, now, problem == 'busy')
     with transaction.atomic():
         game = engine.lock(participant.game_id)
         if rnd.answers.filter(participant=participant).exists():
@@ -37,3 +42,16 @@ def submit(participant, round_no, raw, now):
         if not engine.close_if_all_in(game, now):
             engine.touch(game, 'quiz-host')
     return 'accepted'
+
+
+def _first_received(rnd, participant, raw, now, busy):
+    """Пока вычислитель занят, телефон повторяет тот же ответ. Время такого
+    ответа — получение первой отправки (S137)."""
+    if rnd.snapshot['kind'] != Kind.MASK:
+        return now
+    sent = hashlib.sha256(json.dumps(raw, sort_keys=True).encode()).hexdigest()
+    key, cache = f'quiz-sent:{rnd.pk}:{participant.pk}:{sent}', caches['numeric']
+    if busy:
+        cache.add(key, now, 600)
+        return now
+    return cache.get(key, now)

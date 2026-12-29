@@ -1,4 +1,4 @@
-"""Девять типов вопросов: ошибки автора, ответ участника, что видно на экранах.
+"""Десять типов вопросов: ошибки автора, ответ участника, что видно на экранах.
 
 Вопрос здесь — словарь с полями ``kind, text, seconds, double, explanation,
 data``: таким его хранит и набор, и копия в раунде. Поля ``data``:
@@ -9,21 +9,23 @@ data``: таким его хранит и набор, и копия в раун�
 * ``est``  — ``answer``, ``label``, ``from``, ``to``, ``parts``, ``view``;
 * ``ctr``  — ``condition`` (quiz/condition.py) и ``domain``: ``n`` или ``z``;
 * ``hint`` — ``hints`` и ``answer``;
+* ``mask`` — ``answer``, ответ словами автора, и ``mask`` (quiz/masks.py);
 * ``poll`` — ``options``.
 
 Ответ участника хранится в JSON: номер варианта или целое число — как int,
-остальные числа — строкой точной дроби («25/2»).
+остальные числа — строкой точной дроби («25/2»), поля маски — словарём.
 """
 import math
 from fractions import Fraction
 
+from . import masks
 from .condition import (
     MAX_COUNTEREXAMPLE, ConditionBusy, ConditionError, ConditionTooHard, TooBig, find, matches, parse_number,
 )
 from .models import Kind
 
 # Типы, у которых ответ бывает верным и неверным; только они меняют серию
-EXACT = {Kind.TRUE_FALSE, Kind.ONE, Kind.NUMBER, Kind.ERROR, Kind.COUNTER, Kind.HINTS}
+EXACT = {Kind.TRUE_FALSE, Kind.ONE, Kind.NUMBER, Kind.ERROR, Kind.COUNTER, Kind.HINTS, Kind.MASK}
 CHOICE = {Kind.TRUE_FALSE, Kind.ONE, Kind.ERROR, Kind.POLL}
 TRUE_FALSE = ['Верно', 'Неверно']
 
@@ -33,7 +35,8 @@ NEED_NUMBER = 'Введите число, например 12,5 или 1/2'
 
 
 class AnswerError(ValueError):
-    """Ответ не принят: ``not_number``, ``wrong_domain``, ``too_big``, ``bad_choice``."""
+    """Ответ не принят: ``not_number``, ``wrong_domain``, ``too_big``, ``bad_choice``
+    и коды ``masks.MaskAnswerError``."""
 
     def __init__(self, code):
         super().__init__(code)
@@ -51,6 +54,7 @@ _FIELDS = {
     Kind.ERROR: {'options': list, 'answer': int},
     Kind.COUNTER: {'condition': str, 'domain': str},
     Kind.HINTS: {'hints': list, 'answer': str},
+    Kind.MASK: {'answer': str, 'mask': str},
     Kind.POLL: {'options': list},
 }
 
@@ -90,7 +94,7 @@ def errors(q, hurry=False):
     if check is None:
         return found + ['Выберите тип вопроса']
     data = data if isinstance(data, dict) else {}
-    return found + (check_counter(data, hurry) if kind == Kind.COUNTER else check(data))
+    return found + (check(data, hurry) if kind in (Kind.COUNTER, Kind.MASK) else check(data))
 
 
 def _is_int(value):
@@ -186,6 +190,11 @@ def _check_hints(data):
             + _check_number(data))
 
 
+def _check_mask(data, hurry=False):
+    # Ответ нужен только редактору, чтобы создать маску: проверяет ответы сама маска
+    return masks.problems(str(data.get('mask') or ''), cached_only=hurry)
+
+
 _CHECKS = {
     Kind.TRUE_FALSE: lambda data: _check_choice(data, 2, 'Отметьте верный вариант'),
     Kind.ONE: _check_one,
@@ -195,6 +204,7 @@ _CHECKS = {
     Kind.ERROR: _check_error,
     Kind.COUNTER: check_counter,
     Kind.HINTS: _check_hints,
+    Kind.MASK: _check_mask,
     Kind.POLL: _check_options,
 }
 
@@ -212,6 +222,11 @@ def clean_answer(q, raw):
         if not _is_int(raw) or not 0 <= raw < len(options(q)):
             raise AnswerError('bad_choice')
         return raw
+    if kind == Kind.MASK:
+        try:
+            return masks.clean(data['mask'], raw)
+        except masks.MaskAnswerError as error:
+            raise AnswerError(error.code) from None
     if kind == Kind.ESTIMATE and isinstance(raw, float):
         # Ползунок присылает число JS: мелкое в записи 1e-05 parse_number не читает
         number = Fraction(raw) if math.isfinite(raw) else None
@@ -251,6 +266,11 @@ def is_correct(q, value):
         return value == q['data']['answer']
     if q['kind'] == Kind.COUNTER:
         return matches(q['data']['condition'], value)
+    if q['kind'] == Kind.MASK:
+        try:
+            return masks.is_correct(q['data']['mask'], value)
+        except masks.MaskAnswerError as error:
+            raise AnswerError(error.code) from None
     return Fraction(value) == _number(q['data'])
 
 
@@ -290,10 +310,17 @@ def public(q, opened):
                       'parts': data['parts'], 'view': data['view']})
     elif kind == Kind.COUNTER:
         shown['domain'] = data['domain']
+    elif kind == Kind.MASK:
+        shown.update(fields=masks.fields(data['mask']), blank=masks.filled(data['mask']))
     elif kind == Kind.HINTS:
         shown.update(hints=data['hints'][:opened], hints_total=len(data['hints']),
                      price=price(q, opened) * (2 if q['double'] else 1))
     return shown
+
+
+def display(q, value):
+    """Ответ участника для экранов: поля маски — готовой разметкой, остальное как есть."""
+    return masks.filled(q['data']['mask'], value) if q['kind'] == Kind.MASK and value is not None else value
 
 
 def reveal(q):
@@ -303,6 +330,8 @@ def reveal(q):
         answer = None
     elif kind in CHOICE:
         answer = data['answer']
+    elif kind == Kind.MASK:
+        answer = masks.right(data['mask'])
     elif kind == Kind.COUNTER:
         answer = find(data['condition'], data['domain'], 1)[0]
     else:

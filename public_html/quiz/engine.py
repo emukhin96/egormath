@@ -158,7 +158,8 @@ def close_round(game, now):
     rnd.save(update_fields=['closed_at'])
     answers = {answer.participant_id: answer for answer in rnd.answers.all()}
     players = {p.pk: p for p in game.participants.filter(status=Participant.Status.JOINED)}
-    entries = [scoring.Entry(pk, answers[pk].value, answers[pk].elapsed_ms, p.streak) if pk in answers
+    entries = [scoring.Entry(pk, answers[pk].value, answers[pk].elapsed_ms, p.streak, answers[pk].correct)
+               if pk in answers
                else scoring.Entry(pk, None, None, p.streak) for pk, p in players.items()]
     for result in scoring.score_round(rnd.snapshot, game.scoring, entries):
         player = players[result.pk]

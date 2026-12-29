@@ -75,7 +75,7 @@ def player(game, participant, now):
     elif game.phase in (P.QUESTION, P.REVIEW):
         answer = rnd.answers.filter(participant=participant).first()
         # Свой ответ виден сразу, оценка — после закрытия приёма
-        state['value'] = answer and answer.value
+        state['value'] = answer and kinds.display(rnd.snapshot, answer.value)
         if game.phase == P.REVIEW:
             state['result'] = answer and {
                 'correct': answer.correct, 'base': answer.base, 'bonus': answer.bonus, 'points': answer.points,
@@ -111,7 +111,7 @@ def _summary(game, participant):
         'right': sum(r.pk in right for r in exact), 'total': len(exact),
         'voided': next(iter(game.rounds.filter(voided=True).values_list('no', flat=True)), None),
         'mistakes': [{'question': kinds.public(r.snapshot, 0), 'answer': _answer(r.snapshot),
-                      'value': given[r.pk].value if r.pk in given else None} for r in exact if r.pk not in right],
+                      'value': kinds.display(r.snapshot, given[r.pk].value) if r.pk in given else None} for r in exact if r.pk not in right],
     }
 
 
@@ -156,7 +156,7 @@ def _review(rnd, people):
     if kind in kinds.CHOICE:
         tally = Counter(a.value for a in given)
         shown['counts'] = [tally[i] for i in range(len(kinds.options(q)))]
-    elif kind == Kind.NUMBER:
+    elif kind in (Kind.NUMBER, Kind.MASK):
         shown['right'] = sum(a.correct is True for a in given)
     elif kind in (Kind.NEAREST, Kind.ESTIMATE):
         best = sorted(given, key=lambda a: kinds.deviation(q, a.value))
@@ -188,7 +188,7 @@ def host(game, now):
     given = {a.participant_id: a for a in rnd.answers.all()} if game.phase in (P.QUESTION, P.REVIEW) else {}
     state.update(entry_open=game.entry_open, can_start=len(people) >= engine.MIN_PLAYERS, people=[
         {'id': p.pk, 'name': p.name, 'online': p.is_online(now), 'answered': p.pk in given,
-         **({'value': given[p.pk].value, 'correct': given[p.pk].correct, 'points': given[p.pk].points}
+         **({'value': kinds.display(rnd.snapshot, given[p.pk].value), 'correct': given[p.pk].correct, 'points': given[p.pk].points}
             if p.pk in given else {})} for p in people])
     if game.phase == P.QUESTION:
         # Ведущий видит ответ сразу, поэтому пульт участникам не показывают
