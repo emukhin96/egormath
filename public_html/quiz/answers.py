@@ -6,7 +6,7 @@ from django.core.cache import caches
 from django.db import transaction
 
 from . import engine, kinds
-from .models import Answer, Game, Kind, Participant
+from .models import Answer, Game, Participant
 
 
 def submit(participant, round_no, raw, now):
@@ -47,7 +47,7 @@ def submit(participant, round_no, raw, now):
 def _first_received(rnd, participant, raw, now, busy):
     """Пока вычислитель занят, телефон повторяет тот же ответ. Время такого
     ответа — получение первой отправки (S137)."""
-    if rnd.snapshot['kind'] != Kind.MASK:
+    if not kinds.mask_text(rnd.snapshot):
         return now
     sent = hashlib.sha256(json.dumps(raw, sort_keys=True).encode()).hexdigest()
     key, cache = f'quiz-sent:{rnd.pk}:{participant.pk}:{sent}', caches['numeric']

@@ -136,7 +136,8 @@ class PublicTests(SimpleTestCase):
     def test_no_secrets_before_review(self):
         """Верный ответ, пояснение, условие и закрытые подсказки не уходят на экраны."""
         secrets = {'num': ['12,5', '25/2'], 'near': ['604'], 'est': ['3/8', '0.375', 'label'],
-                   'ctr': ['простое(', 'condition'], 'hint': ['квадрат', 'чётное', '36'], 'mask': ['-2', '{{']}
+                   'ctr': ['простое(', 'condition'], 'hint': ['квадрат', 'чётное', '36'], 'mask': ['-2', '{{'],
+                   'word': ['Пифагор', '{{'], 'list': ['*', '{{']}
         for kind in Kind.values:
             with self.subTest(kind):
                 q = {**sample(kind), 'text': 'Текст'}

@@ -1,4 +1,4 @@
-"""Десять типов вопросов: ошибки автора, ответ участника, что видно на экранах.
+"""Двенадцать типов вопросов: ошибки автора, ответ участника, что видно на экранах.
 
 Вопрос здесь — словарь с полями ``kind, text, seconds, double, explanation,
 data``: таким его хранит и набор, и копия в раунде. Поля ``data``:
@@ -6,16 +6,23 @@ data``: таким его хранит и набор, и копия в раун�
 * ``tf``   — ``answer``: 0 «Верно», 1 «Неверно»;
 * ``one``, ``err`` — ``options`` и ``answer``, номер варианта с нуля;
 * ``num``, ``near`` — ``answer``, число в записи автора («12,5», «1/2»);
+* ``word`` — ``answer``: слово, другие верные записи через «|»;
+* ``list`` — ``options`` и ``answer``, как у ``one``, но выбор в выпадающем списке;
 * ``est``  — ``answer``, ``label``, ``from``, ``to``, ``parts``, ``view``;
 * ``ctr``  — ``condition`` (quiz/condition.py) и ``domain``: ``n`` или ``z``;
 * ``hint`` — ``hints`` и ``answer``;
 * ``mask`` — ``answer``, ответ словами автора, и ``mask`` (quiz/masks.py);
 * ``poll`` — ``options``.
 
+У ``num``, ``hint``, ``word`` и ``list`` бывает и своя ``mask``: тогда верный ответ
+задаёт она. Без неё слово и список собирает в маску ``mask_text``, а число
+вводят в обычное поле.
+
 Ответ участника хранится в JSON: номер варианта или целое число — как int,
 остальные числа — строкой точной дроби («25/2»), поля маски — словарём.
 """
 import math
+import re
 from fractions import Fraction
 
 from . import masks
@@ -25,7 +32,9 @@ from .condition import (
 from .models import Kind
 
 # Типы, у которых ответ бывает верным и неверным; только они меняют серию
-EXACT = {Kind.TRUE_FALSE, Kind.ONE, Kind.NUMBER, Kind.ERROR, Kind.COUNTER, Kind.HINTS, Kind.MASK}
+EXACT = {Kind.TRUE_FALSE, Kind.ONE, Kind.NUMBER, Kind.ERROR, Kind.COUNTER, Kind.HINTS, Kind.WORD, Kind.LIST, Kind.MASK}
+# Типы, у которых автор может задать маску
+WITH_MASK = {Kind.NUMBER, Kind.HINTS, Kind.WORD, Kind.LIST, Kind.MASK}
 CHOICE = {Kind.TRUE_FALSE, Kind.ONE, Kind.ERROR, Kind.POLL}
 TRUE_FALSE = ['Верно', 'Неверно']
 
@@ -48,12 +57,14 @@ class AnswerError(ValueError):
 _FIELDS = {
     Kind.TRUE_FALSE: {'answer': int},
     Kind.ONE: {'options': list, 'answer': int},
-    Kind.NUMBER: {'answer': str},
+    Kind.NUMBER: {'answer': str, 'mask': str},
+    Kind.WORD: {'answer': str, 'mask': str},
+    Kind.LIST: {'options': list, 'answer': int, 'mask': str},
     Kind.NEAREST: {'answer': str},
     Kind.ESTIMATE: {'answer': str, 'label': str, 'from': str, 'to': str, 'parts': int, 'view': str},
     Kind.ERROR: {'options': list, 'answer': int},
     Kind.COUNTER: {'condition': str, 'domain': str},
-    Kind.HINTS: {'hints': list, 'answer': str},
+    Kind.HINTS: {'hints': list, 'answer': str, 'mask': str},
     Kind.MASK: {'answer': str, 'mask': str},
     Kind.POLL: {'options': list},
 }
@@ -72,6 +83,19 @@ def clean_data(kind, data, clean_text):
         else:
             cleaned[name] = [clean_text(item) for item in value[:20]] if isinstance(value, list) else []
     return cleaned
+
+
+def mask_text(q):
+    """Маска вопроса; пустая строка — ответ вводят без маски."""
+    kind, data = q['kind'], q['data']
+    own = data.get('mask') or ''
+    if kind not in WITH_MASK or own.strip():
+        return own if kind in WITH_MASK else ''
+    if kind == Kind.WORD:
+        return f"{{{{word: {data['answer']}}}}}"
+    if kind == Kind.LIST:
+        return '{{choice: %s}}' % '|'.join('*' * (i == data['answer']) + item for i, item in enumerate(data['options']))
+    return ''
 
 
 # --- Ошибки автора ---
@@ -94,7 +118,11 @@ def errors(q, hurry=False):
     if check is None:
         return found + ['Выберите тип вопроса']
     data = data if isinstance(data, dict) else {}
-    return found + (check(data, hurry) if kind in (Kind.COUNTER, Kind.MASK) else check(data))
+    if kind in WITH_MASK and str(data.get('mask') or '').strip():
+        # Верный ответ задан в маске, отдельное поле ответа не нужно
+        rest = _check_hint_items(data) if kind == Kind.HINTS else []
+        return found + rest + masks.problems(str(data['mask']), cached_only=hurry)
+    return found + (check(data, hurry) if kind == Kind.COUNTER else check(data))
 
 
 def _is_int(value):
@@ -184,15 +212,30 @@ def check_counter(data, hurry=False):
     return [] if numbers else ['До 2000 ничего не подошло']
 
 
-def _check_hints(data):
-    return (_check_items(_items(data, 'hints'), 'Нужны хотя бы две подсказки', 5, 'Не больше 5 подсказок',
-                         'Заполните пустые подсказки', f'Подсказка длиннее {MAX_OPTION} знаков')
-            + _check_number(data))
+def _check_hint_items(data):
+    return _check_items(_items(data, 'hints'), 'Нужны хотя бы две подсказки', 5, 'Не больше 5 подсказок',
+                        'Заполните пустые подсказки', f'Подсказка длиннее {MAX_OPTION} знаков')
 
 
-def _check_mask(data, hurry=False):
-    # Ответ нужен только редактору, чтобы создать маску: проверяет ответы сама маска
-    return masks.problems(str(data.get('mask') or ''), cached_only=hurry)
+def _check_word(data):
+    answer = data.get('answer')
+    if not isinstance(answer, str) or not all(item.strip(' .') for item in answer.split('|')):
+        return ['Введите верный ответ']
+    if re.search(r'[{}$\\]', answer):
+        return ['В ответе не должно быть знаков { } $ \\']
+    return [f'Ответ длиннее {MAX_OPTION} знаков'] if len(answer) > MAX_OPTION else []
+
+
+def _check_list(data):
+    items = _items(data, 'options')
+    found = (_check_items(items, 'Нужны хотя бы два варианта', 6, 'Не больше 6 вариантов',
+                          'Заполните пустые варианты', f'Вариант длиннее {MAX_OPTION} знаков')
+             + _check_choice(data, len(items), 'Отметьте верный вариант'))
+    if any(re.search(r'[{}$\\|]|^\s*\*', item) for item in items):
+        found.append('Список не показывает формулы, запишите вариант знаками: x², ½')
+    if len({item.strip() for item in items}) < len(items):
+        found.append('Варианты повторяются')
+    return found
 
 
 _CHECKS = {
@@ -203,8 +246,11 @@ _CHECKS = {
     Kind.ESTIMATE: _check_estimate,
     Kind.ERROR: _check_error,
     Kind.COUNTER: check_counter,
-    Kind.HINTS: _check_hints,
-    Kind.MASK: _check_mask,
+    Kind.HINTS: lambda data: _check_hint_items(data) + _check_number(data),
+    Kind.WORD: _check_word,
+    Kind.LIST: _check_list,
+    # Ответ нужен только редактору, чтобы создать маску
+    Kind.MASK: lambda data: masks.problems(''),
     Kind.POLL: _check_options,
 }
 
@@ -222,9 +268,9 @@ def clean_answer(q, raw):
         if not _is_int(raw) or not 0 <= raw < len(options(q)):
             raise AnswerError('bad_choice')
         return raw
-    if kind == Kind.MASK:
+    if mask_text(q):
         try:
-            return masks.clean(data['mask'], raw)
+            return masks.clean(mask_text(q), raw)
         except masks.MaskAnswerError as error:
             raise AnswerError(error.code) from None
     if kind == Kind.ESTIMATE and isinstance(raw, float):
@@ -262,15 +308,15 @@ def is_correct(q, value):
     """``None`` у «Ближе всех», прикидки и опроса: верных и неверных там нет."""
     if q['kind'] not in EXACT:
         return None
+    if mask_text(q):
+        try:
+            return masks.is_correct(mask_text(q), value)
+        except masks.MaskAnswerError as error:
+            raise AnswerError(error.code) from None
     if q['kind'] in CHOICE:
         return value == q['data']['answer']
     if q['kind'] == Kind.COUNTER:
         return matches(q['data']['condition'], value)
-    if q['kind'] == Kind.MASK:
-        try:
-            return masks.is_correct(q['data']['mask'], value)
-        except masks.MaskAnswerError as error:
-            raise AnswerError(error.code) from None
     return Fraction(value) == _number(q['data'])
 
 
@@ -310,17 +356,18 @@ def public(q, opened):
                       'parts': data['parts'], 'view': data['view']})
     elif kind == Kind.COUNTER:
         shown['domain'] = data['domain']
-    elif kind == Kind.MASK:
-        shown.update(fields=masks.fields(data['mask']), blank=masks.filled(data['mask']))
     elif kind == Kind.HINTS:
         shown.update(hints=data['hints'][:opened], hints_total=len(data['hints']),
                      price=price(q, opened) * (2 if q['double'] else 1))
+    if mask := mask_text(q):
+        # Без своей маски вокруг поля нет текста: прочерк на общем экране ничего не сказал бы
+        shown.update(fields=masks.fields(mask), blank=masks.filled(mask) if (data.get('mask') or '').strip() else '')
     return shown
 
 
 def display(q, value):
     """Ответ участника для экранов: поля маски — готовой разметкой, остальное как есть."""
-    return masks.filled(q['data']['mask'], value) if q['kind'] == Kind.MASK and value is not None else value
+    return masks.filled(mask_text(q), value) if value is not None and mask_text(q) else value
 
 
 def reveal(q):
@@ -330,8 +377,8 @@ def reveal(q):
         answer = None
     elif kind in CHOICE:
         answer = data['answer']
-    elif kind == Kind.MASK:
-        answer = masks.right(data['mask'])
+    elif mask_text(q):
+        answer = masks.right(mask_text(q))
     elif kind == Kind.COUNTER:
         answer = find(data['condition'], data['domain'], 1)[0]
     else:

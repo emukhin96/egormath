@@ -771,7 +771,7 @@ if (!part || part === 'mask') {
   test('редактор: маска по ответу, правка, предпросмотр и пробный ответ', async () => {
     const page = await host();
     await newSet(page, 'Маски');
-    await button(page, 'Ответ по маске').click();
+    await button(page, 'Ответ формулой').click();
     await text(page).fill('Решите уравнение $2x+1=5$');
     await button(page, 'Создать маску').click();
     await see(page, 'Сначала введите верный ответ');
@@ -792,7 +792,7 @@ if (!part || part === 'mask') {
     await area.fill('Ответ {{число: 2}}');
     await page.locator('#mask-note .err').waitFor();
     await area.fill('Сторона ');
-    await button(page, 'Число').last().click();
+    await page.locator('[data-field=number]').click();
     await page.keyboard.type('10');
     assert.equal(await area.inputValue(), 'Сторона {{number: 10}}');
     await page.locator('#preview .scr').getByText('Сторона').waitFor();
@@ -807,6 +807,102 @@ if (!part || part === 'mask') {
     assert.equal(await page.locator('[data-f=mask]').inputValue(), 'Сторона {{number: 10}}');
     assert.deepEqual(page.errors, []);
     await page.context().close();
+  });
+
+  test('редактор: маска у числа, слова, списка и подсказок', async () => {
+    const page = await host();
+    await newSet(page, 'Маски везде');
+    const area = page.locator('[data-f=mask]'), word = page.locator('#trial-form .mask-word');
+    const trial = async expected => { await button(page, 'Проверить').click(); await page.locator('#trial').filter({hasText: new RegExp(`^${expected}$`)}).waitFor(); };
+    await page.locator('[data-value=word]').click();
+    await text(page).fill('Чья теорема связывает стороны прямоугольного треугольника?');
+    await page.getByLabel('Верный ответ').fill('Пифагор|теорема Пифагора');
+    await word.fill('пифагор');
+    await trial('Верно');
+    await word.fill('Евклид');
+    await trial('Неверно');
+    await shot(page, 'kind-word');
+
+    // Маска начинается с простого ответа, убранная возвращается, если ответ не меняли
+    await button(page, 'Добавить маску').click();
+    assert.equal(await area.inputValue(), '{{word: Пифагор|теорема Пифагора}}');
+    await page.keyboard.type('Это теорема ');
+    assert.equal(await area.inputValue(), 'Это теорема {{word: Пифагор|теорема Пифагора}}');
+    await button(page, 'Убрать маску').click();
+    await button(page, 'Добавить маску').click();
+    assert.equal(await area.inputValue(), 'Это теорема {{word: Пифагор|теорема Пифагора}}');
+    await page.locator('#preview .scr').getByText('Это теорема').waitFor();
+
+    await button(page, 'Добавить вопрос').click();
+    await page.locator('[data-value=list]').click();
+    await text(page).fill('Какой угол больше прямого?');
+    for (const [i, name] of ['острый', 'тупой', 'нулевой'].entries()) await page.locator(`[data-f=items][data-i="${i}"]`).fill(name);
+    await page.locator('[data-pick=item]').nth(1).check();
+    await page.locator('#trial-form select').selectOption('тупой');
+    await trial('Верно');
+    await shot(page, 'kind-list');
+
+    await button(page, 'Добавить вопрос').click();
+    await page.locator('[data-value=num]').click();
+    await text(page).fill('С какой скоростью едет поезд?');
+    await page.getByLabel('Верный ответ').fill('60');
+    await button(page, 'Добавить маску').click();
+    await area.press('End');
+    await page.keyboard.type(' ');
+    await page.locator('[data-field=choice]').click();
+    await page.keyboard.type('*км/ч|м/с');
+    assert.equal(await area.inputValue(), '{{number: 60}} {{choice: *км/ч|м/с}}');
+    await page.locator('#trial-form select').selectOption('км/ч');
+    await typeMath(page, 0, '60', '#trial-form');
+    await trial('Верно');
+    await shot(page, 'kind-number');
+    await save(page);
+    await button(page, 'Запустить').waitFor();
+    await page.reload();
+    await page.locator('[data-open="2"]').click();
+    assert.equal(await area.inputValue(), '{{number: 60}} {{choice: *км/ч|м/с}}');
+    assert.deepEqual(page.errors, []);
+    await page.context().close();
+  });
+
+  test('S133 S137: слово, список и подсказки с маской в игре', async () => {
+    const panel = await host(), code = await launch(panel, [
+      {kind: 'word', text: 'Как называется вершина прямого угла на чертеже?', data: {answer: 'C', mask: 'Вершина {{word: C}}'}},
+      {kind: 'list', text: 'Какой угол больше прямого?', data: {options: ['острый', 'тупой'], answer: 1, mask: ''}},
+      {kind: 'hint', text: 'Какое число задумано?', seconds: 10, data: {hints: ['Оно двузначное', 'Это точный квадрат'], answer: '', mask: 'Это {{number: 36}}, оно {{choice: *чётное|нечётное}}'}}], 'Слова');
+    const popup = panel.context().waitForEvent('page');
+    await panel.getByRole('link', {name: 'Общий экран'}).click();
+    const screen = await popup;
+    await screen.setViewportSize({width: 1280, height: 720});
+    const [anna, lev] = await Promise.all(['Аня', 'Лев'].map(name => phone(code, name, {width: 360, height: 640})));
+    await button(panel, 'Начать').click();
+    await anna.locator('.mask-word').fill('с'); // русская буква
+    await lev.locator('.mask-word').fill('B');
+    await shot(anna, 'play-word');
+    for (const page of [anna, lev]) await button(page, 'Ответить').click();
+    await see(anna, 'Верный ответ только у вас');
+    await see(lev, 'Неверно');
+    await see(screen, 'Верно 1 из 2');
+    const next = async () => { await button(panel, 'Дальше').click(); await see(panel, 'Следующий вопрос'); await button(panel, 'Дальше').click(); };
+    await next();
+    await anna.locator('#mask select').selectOption('тупой');
+    await lev.locator('#mask select').selectOption('острый');
+    await shot(anna, 'play-list'); await shot(screen, 'play-list-screen');
+    for (const page of [anna, lev]) await button(page, 'Ответить').click();
+    await see(anna, 'Верный ответ только у вас');
+    await next();
+    await typeMath(anna, 0, '36');
+    // Открылась подсказка — набранное осталось
+    await see(anna, 'Это точный квадрат');
+    await anna.locator('#mask select').selectOption('чётное');
+    await fits(anna);
+    assert.ok(await button(anna, 'Ответить').evaluate(b => b.getBoundingClientRect().bottom <= mathVirtualKeyboard.boundingRect.top || !mathVirtualKeyboard.boundingRect.height));
+    await shot(anna, 'play-hint'); await shot(screen, 'play-hint-screen');
+    await button(anna, 'Ответить').click();
+    await see(anna, 'Верный ответ только у вас');
+    await shot(screen, 'play-hint-review');
+    await close([anna, lev]);
+    assert.deepEqual(panel.errors, []);
   });
 
   test('S133 S135 S137: игра с масками на трёх экранах', async () => {

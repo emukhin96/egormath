@@ -40,6 +40,7 @@ SERIES = 'series'
 ORDER = 'order'
 EXPRESSION = 'expression'
 EXPRESSIONS = 'expressions'
+WORD = 'word'
 
 KINDS = {
     NUMBER: 'число',
@@ -58,6 +59,7 @@ KINDS = {
     ORDER: 'расставить в порядке',
     EXPRESSION: 'эквивалентное выражение',
     EXPRESSIONS: 'выражения в любом порядке',
+    WORD: 'слово или буква',
 }
 
 # Пресеты — готовые списки вариантов для choice: имя → варианты
@@ -79,6 +81,8 @@ HELP = (
     ('{{proportion: 2:3 | quotient}}', 'отношение с перестановкой или его значение: 2:3, 3:2, 2/3 и 3/2 верны'),
     ('{{number: 10}}', 'число; принимается любая численно равная запись '
                        '(2,5 / 5/2 / \\frac{5}{2}); допуск — {{number: 3,14 ~ 0,01}}'),
+    ('{{word: Пифагор|теорема Пифагора}}', 'буква или слово, другие верные записи через |; регистр, '
+                                            'ё/е и похожие буквы двух алфавитов не важны'),
     ('{{choice: мальчиков|*девочек}}', 'выпадающий список, правильный вариант со звёздочкой'),
     ('{{compare: >}}', 'пресет < = >'),
     ('{{sign: +}}', 'пресет + 0 −'),
@@ -443,6 +447,24 @@ def _parse_series(slot, payload):
     slot.data, slot.reference = value, payload.strip()
 
 
+# Буквы, одинаковые на вид в двух алфавитах: «А» на чертеже набирают в любой раскладке
+_LOOKALIKES = str.maketrans('abcehkmoptxy', 'авсенкмортху')
+
+
+def _word(text):
+    text = text.casefold().replace('ё', 'е').translate(_LOOKALIKES)
+    return ' '.join(re.sub(r'[‐‑–—−]', '-', text).split()).rstrip('.')
+
+
+def _parse_word(slot, payload):
+    slot.options = [o for o in _split_options(payload) if o]
+    slot.data = {_word(o) for o in slot.options}
+    if not slot.options or '' in slot.data:
+        slot.error = 'не указано слово'
+        return
+    slot.reference = slot.options[0]
+
+
 def _parse_order(slot, payload):
     items = [o for o in _split_options(payload) if o]
     if len(items) < 2:
@@ -456,7 +478,7 @@ _PARSERS = {
     RATIO: _parse_format, PROPORTION: _parse_format,
     NUMBER: _parse_number, CHOICE: _parse_choice, SIMPLIFY: _parse_formula,
     FACTOR: _parse_formula, EQUATION: _parse_expression, PAIR: _parse_pair,
-    SET: _parse_set, RANGE: _parse_range, SERIES: _parse_series, ORDER: _parse_order,
+    SET: _parse_set, RANGE: _parse_range, SERIES: _parse_series, ORDER: _parse_order, WORD: _parse_word,
     EXPRESSION: _parse_formula, EXPRESSIONS: _parse_formula,
 }
 
@@ -930,7 +952,7 @@ _SET_DECIMAL_COMMA_RE = re.compile(r'(?<=\d),(?=\d)')
 def check_slot(slot, value):
     """Значение ученика для одного слота → '' / ok / wrong / unknown."""
     result = _check_slot(slot, value)
-    if result != WRONG or slot.kind in (DIGITS, DECIMAL, CHOICE, ORDER):
+    if result != WRONG or slot.kind in (DIGITS, DECIMAL, CHOICE, ORDER, WORD):
         return result
     # {-8,5}: без «;» запятая в фигурных скобках разделяет элементы ({0,1}
     # — два числа), но так же пишут и десятичную дробь −8,5 (Зив 26181).
@@ -957,6 +979,8 @@ def _check_slot(slot, value):
     value = (value or '').strip()
     if not value or not slot.is_valid:
         return ''
+    if slot.kind == WORD:
+        return OK if _word(value) in slot.data else WRONG
     if _wrong_angle_unit(slot, value):
         return WRONG
     value = _degree_input(slot, value)

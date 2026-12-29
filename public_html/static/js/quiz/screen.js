@@ -20,7 +20,7 @@
       + `<div class="lns rv">${q.options.map((o, i) => `<div class="${i === a.answer ? 'bad' : ''}"><b>${i + 1}</b><span class="o">${tx(o)}</span><span>${r.counts[i] || ''}</span></div>`).join('')}</div>`,
     ctr: (q, a, r) => top(r.found.length ? 'Опровергли' : `Подходит, например, ${V.right(q, a)}`, a.explanation)
       + `<div class="ct mida">${r.found.map(f => `<b>${T.format(f.value)}</b><span>${some(f.names, 6)}</span>`).join('')}</div>`,
-    hint: (q, a, r) => `<p class="num">${V.right(q, a)}</p><p>${tx(a.explanation)}</p>`
+    hint: (q, a, r) => `<div class="${V.masked(q) ? 'big blank' : 'num'}">${V.right(q, a)}</div><p>${tx(a.explanation)}</p>`
       + `<div class="ct h mida">${a.hints.map((h, i) => `<b>${r.hints[i].price}</b><span>${tx(h)}</span><i>${some(r.hints[i].names, 3)}</i>`).join('')}</div>`,
     num: (q, a, r) => `<div class="mida"><p class="num">${V.right(q, a)}</p><p>${tx(a.explanation)}</p></div><p class="mid">Верно ${r.right} из ${r.total}</p>`,
     mask: (q, a, r) => `<div class="mida"><div class="big blank">${a.answer}</div><p>${tx(a.explanation)}</p></div><p class="mid">Верно ${r.right} из ${r.total}</p>`,
@@ -51,7 +51,7 @@
     if (s.phase === 'cancelled') return ['ap', '<p class="big mida c">Игра отменена</p>'];
     if (V.waiting(s)) return ['ap', `<p class="big mida c">${s.round_no} из ${s.rounds}</p>`];
     if (s.phase === 'question') return D.screen(s.question, V.at(s));
-    if (s.phase === 'review') return [s.question.image ? 'wh' : 'ap', (REVIEW[s.question.kind] || REVIEW.choice)(s.question, s.answer, s.review)];
+    if (s.phase === 'review') return [s.question.image ? 'wh' : 'ap', (V.masked(s.question) && s.question.kind !== 'hint' ? REVIEW.mask : REVIEW[s.question.kind] || REVIEW.choice)(s.question, s.answer, s.review)];
     if (s.phase === 'table') return ['ap', table(s)];
     return ['ap', podium(s)];
   }

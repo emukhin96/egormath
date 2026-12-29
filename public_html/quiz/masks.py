@@ -55,6 +55,8 @@ def problems(text, cached_only=False):
         if any(slot.reference_unavailable for slot in spec.slots):
             return [NOT_CHECKED]
         found = [f'Маска: {error}' for error in spec.errors]
+        if any(re.search(r'[$\\]', option) for slot in spec.slots if slot.kind == CHOICE for option in slot.options):
+            found.append('Список не показывает формулы, запишите вариант знаками: x², ½')
         if len(spec.slots) > MAX_FIELDS:
             found.append(f'Не больше {MAX_FIELDS} полей в маске')
         caches['numeric'].set(key, found, 86400)

@@ -50,7 +50,7 @@ ENV_ARGS = {
 # Окружения целиком без замен: координаты рисунка
 SKIP_ENVS = {'tikzpicture', 'picture', 'pspicture'}
 SLOT_OPTION_KINDS = {'choice', 'order', 'compare', 'sign', 'yesno',
-                     'truefalse', 'parity'}
+                     'truefalse', 'parity', 'word'}
 
 
 def _skip_group(text, i):

@@ -266,11 +266,13 @@ body:has(.phone) { overscroll-behavior: none; }
 .mask-math, .mask-set, .mask-range-wrap { display: inline-block; max-width: 100%; vertical-align: middle; }
 .mask-math { min-width: 150px; }
 .mask-range { min-width: 230px; }
+.mask :is(math-field:focus-within, .mask-input:focus-visible) { outline: 3px solid var(--blue); outline-offset: 0; }
 .mask math-field { margin: 0; min-height: 48px; line-height: 1.2; background: #fff; font-size: 22px; }
 .mask math-field::part(menu-toggle) { display: none; }
 @media (pointer: coarse) { .mask math-field::part(virtual-keyboard-toggle) { display: none; } }
 .mask-input { border: 2px solid var(--ink); border-radius: 9px; padding: 8px 12px; min-height: 48px; background: #fff; font-size: 18px; max-width: 100%; }
 .mask-set-input, .mask-pair { width: 220px; }
+.mask-word { width: 170px; }
 .mask-nosolution { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; line-height: 1.3; }
 .mask-format-hint { display: block; line-height: 1.3; font-size: 15px; font-weight: 600; color: #7c2436; }
 .mask-format-bad math-field { border-color: var(--red); }
@@ -293,6 +295,9 @@ body:has(.phone) { overscroll-behavior: none; }
 .pl.tall li { flex-wrap: wrap; }
 .pl.tall li > :last-child { flex: 0 1 auto; }
 .phone:has(#mask) { height: calc(100svh - var(--kb, 0px)); }
+/* Длинный вопрос с подсказками прокручивается, кнопка остаётся на виду */
+.phone .btn[form=mask] { position: sticky; bottom: 0; z-index: 1; }
+.phone:has(#mask) > div { scroll-padding-bottom: 80px; }
 .code.in { font: 15px/1.5 ui-monospace, Menlo, Consolas, monospace; }
 .mask-help summary { cursor: pointer; padding: 10px 0; }
 .mask-help table { border-collapse: collapse; font-size: 15px; }

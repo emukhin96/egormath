@@ -50,7 +50,7 @@
   const value = () => L.sent?.round === L.state.round_no ? L.sent.value : L.state.value;
 
   function mine(q, v, title) {
-    const shown = q.kind === 'est' ? '' : q.kind === 'mask' ? V.given(q, v) : q.options && q.kind !== 'err' ? (q.kind === 'tf' ? q.options[v] : D.LETTERS[v]) : V.given(q, v);
+    const shown = q.kind === 'est' ? '' : V.masked(q) ? V.given(q, v) : q.options && q.kind !== 'err' ? (q.kind === 'tf' ? q.options[v] : D.LETTERS[v]) : V.given(q, v);
     return `<div class="mida">${title}${shown ? `<div class="mid">${shown}</div>` : ''}</div>`;
   }
 
@@ -59,7 +59,7 @@
     const top = head(s) + `<p class="q">${tx(q.text)}</p>` + (q.image ? `<div class="pic">${D.picture(q.image)}</div>` : '')
       + (q.kind === 'poll' ? '<p>Без очков</p>' : '');
     // Поля маски не перерисовываем: в них набранный ответ. Остальное меняет paintMask
-    if (q.kind === 'mask') return [cls, top + `<form class="mida mask" id="mask">${q.fields}</form><p class="err" role="alert"></p><p class="note" role="status"></p><button class="btn" form="mask">Ответить</button>`];
+    if (V.masked(q)) return [cls, top + (q.hints ? '<div id="hints"></div>' : '') + `<form class="mida mask" id="mask">${q.fields}</form><p class="err" role="alert"></p><p class="note" role="status"></p><button class="btn" form="mask">Ответить</button>`];
     const lost = L.retrying ? 'Нет связи. Отправляем ещё раз…' : L.offline ? 'Нет связи. Проверьте интернет.' : '';
     const note = lost && `<p class="note" role="status">${lost}</p>`;
     if (L.sending) return [cls, top + (q.hints ? D.hints(q) : '') + mine(q, L.sending.value, note || '<p role="status">Отправляем…</p>')];
@@ -78,6 +78,8 @@
       if (p.textContent !== text) p.textContent = text;
     };
     if (!form) return;
+    const open = box.querySelector('#hints'), hints = open && D.hints(L.state.question);
+    if (open && open.shown !== hints) { open.innerHTML = open.shown = hints; }
     form.inert = box.querySelector('[form=mask]').disabled = !!L.sending;
     say('.err', L.error);
     say('.note', L.retrying ? 'Нет связи. Отправляем ещё раз…' : L.sending ? 'Отправляем…' : L.offline ? 'Нет связи. Проверьте интернет.' : '');
@@ -102,7 +104,7 @@
         ${r.bonus ? `<p>${r.base} и ещё ${r.bonus} за ${s.me.streak} верных подряд</p>` : ''}
         <p>${r.only ? 'Верный ответ только у вас' : r.speed_place + '-е место по скорости'}</p></div>` + place(s)];
     }
-    return ['', `<div class="mida"><p class="big">Неверно</p><p>${V.rightLabel(q)}</p><div class="num fits ${q.kind === 'mask' ? 'long' : ''}">${V.right(q, a)}</div><p>${tx(a.explanation)}</p></div>` + place(s)];
+    return ['', `<div class="mida"><p class="big">Неверно</p><p>${V.rightLabel(q)}</p><div class="num fits ${V.masked(q) ? 'long' : ''}">${V.right(q, a)}</div><p>${tx(a.explanation)}</p></div>` + place(s)];
   }
 
   const table = s => `<div class="mida"><p class="big">${s.me.place}-е место</p><p class="num">${T.format(s.me.score)}</p>
@@ -113,7 +115,7 @@
     return `<p class="big">${s.me.place}-е место</p><p class="num">${T.format(s.me.score)}</p>
       ${voided ? `<p>Игра завершена досрочно. Вопрос ${voided} не засчитан.</p>` : ''}${total ? `<p>Верно ${right} из ${total}</p>` : ''}
       ${mistakes.length ? `<p class="mid gap">Ошибки</p>${mistakes.map(m => `<div class="para"><b>${tx(m.question.text)}</b><br>${m.question.kind === 'ctr' ? 'Подходит' : 'Ответ'}: ${
-        ['err', 'tf'].includes(m.question.kind) ? V.given(m.question, m.answer.answer) : V.right(m.question, m.answer)}${m.question.kind === 'mask' ? '<br>' : '. '}${m.value == null ? 'Вы не ответили' : 'Вы: ' + V.given(m.question, m.value)}</div>`).join('')}` : ''}`;
+        ['err', 'tf'].includes(m.question.kind) ? V.given(m.question, m.answer.answer) : V.right(m.question, m.answer)}${V.masked(m.question) ? '<br>' : '. '}${m.value == null ? 'Вы не ответили' : 'Вы: ' + V.given(m.question, m.value)}</div>`).join('')}` : ''}`;
   }
 
   function draw() {
@@ -200,7 +202,7 @@
   }
 
   function numberError(q, code) {
-    if (q.kind === 'mask') return Mask.ERRORS[code] || Mask.ERRORS.unreadable;
+    if (V.masked(q)) return Mask.ERRORS[code] || Mask.ERRORS.unreadable;
     if (code === 'wrong_domain') return `Введите ${q.domain === 'z' ? 'целое' : 'натуральное'} число`;
     return code === 'too_big' ? 'Введите число поменьше' : NEED_NUMBER;
   }

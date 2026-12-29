@@ -106,6 +106,61 @@ class MaskTests(SimpleTestCase):
         self.assertNotIn('<img', masks.fields('<img src=x> {{number: 1}}'))
 
 
+class KindsWithMaskTests(SimpleTestCase):
+    """Своя маска бывает у числа, подсказок, слова и списка."""
+
+    def setUp(self):
+        caches['numeric'].clear()
+
+    def right(self, q, raw):
+        return kinds.is_correct(q, kinds.clean_answer(q, raw))
+
+    def test_own_mask_replaces_the_answer(self):
+        mask = 'Скорость {{number: 60}} {{choice: *км/ч|м/с}}'
+        for kind in ('num', 'hint', 'word', 'list'):
+            with self.subTest(kind):
+                q = sample(kind, mask=mask)
+                self.assertEqual(kinds.errors({**q, 'data': {**q['data'], 'answer': None}}), [])
+                self.assertTrue(self.right(q, {'a_s1': '60', 'a_s2': 'км/ч'}))
+                self.assertFalse(self.right(q, {'a_s1': '60', 'a_s2': 'м/с'}))
+                self.assertIn('Скорость', kinds.reveal(q)['answer'])
+                self.assertIn('a_s2', kinds.public(q, 1)['fields'])
+                self.assertTrue(kinds.errors(sample(kind, mask='без полей')))
+
+    def test_number_without_mask_stays_a_plain_field(self):
+        for kind in ('num', 'hint'):
+            self.assertNotIn('fields', kinds.public(sample(kind, mask='  '), 1))
+        self.assertTrue(self.right(sample('num'), '12,5'))
+
+    def test_hints_are_checked_with_a_mask_too(self):
+        self.assertEqual(kinds.errors(sample('hint', mask='{{number: 1}}', hints=['одна'])), ['Нужны хотя бы две подсказки'])
+
+    def test_word(self):
+        q = sample('word')
+        self.assertEqual(kinds.errors(q), [])
+        for value in ('Пифагор', ' ПИФАГОР. ', 'теорема  пифагора', 'Пифaгop'):
+            with self.subTest(value):
+                self.assertTrue(self.right(q, {'a_s1': value}))
+        self.assertFalse(self.right(q, {'a_s1': 'Пифагора'}))
+        self.assertTrue(self.right(sample('word', answer='A'), {'a_s1': 'а'}))
+        self.assertTrue(self.right(sample('word', answer='ёлка'), {'a_s1': 'елка'}))
+        for bad in ('', ' | ', 'да|', '{x}', '$x$', 'я' * 201):
+            with self.subTest(bad[:5]):
+                self.assertTrue(kinds.errors(sample('word', answer=bad)))
+
+    def test_list(self):
+        q = sample('list')
+        self.assertEqual(kinds.errors(q), [])
+        self.assertTrue(self.right(q, {'a_s1': 'тупой'}))
+        self.assertFalse(self.right(q, {'a_s1': 'острый'}))
+        self.assertIn('<select', kinds.public(q, 1)['fields'])
+        for bad in ({'options': ['a']}, {'answer': None}, {'options': ['a', 'a']}, {'options': ['$x$', 'b']}, {'options': ['*a', 'b']},
+                    {'options': ['a|b', 'c']}, {'options': list('abcdefg')}):
+            with self.subTest(bad):
+                self.assertTrue(kinds.errors(sample('list', **bad)))
+        self.assertTrue(masks.problems('{{choice: $x$|*y}}'))
+
+
 class MaskGameTests(GameCase):
     # S134, S136, S138: после отправки поля закрыты, повтор возвращает «принят»
     STATES = ('S134', 'S136', 'S138')

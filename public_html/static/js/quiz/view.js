@@ -5,13 +5,14 @@
   else root.QuizView = make(root.QuizText, root.QuizDraw, root.QuizClock);
 })(typeof window === 'undefined' ? this : window, function (T, D, clock) {
   'use strict';
-  const EXACT = ['tf', 'one', 'num', 'err', 'ctr', 'hint', 'mask'];
+  const EXACT = ['tf', 'one', 'num', 'err', 'ctr', 'hint', 'word', 'list', 'mask'];
+  const masked = q => q.fields !== undefined;
   const exact = q => EXACT.includes(q.kind);
   const points = n => `${T.format(n)} ${T.plural(n, 'очко', 'очка', 'очков')}`;
 
   /* Ответ участника словами: «Б», «строка 3», «12,5». Сервер хранит число точной дробью */
   function given(q, v) {
-    if (q.kind === 'mask') return typeof v === 'string' ? v : ''; // разметка с сервера
+    if (masked(q)) return typeof v === 'string' ? v : ''; // разметка с сервера
     if (q.kind === 'err') return `строка ${v + 1}`;
     if (q.kind === 'tf') return q.options[v].toLowerCase();
     if (q.options) return T.render(q.options[v]);
@@ -20,7 +21,7 @@
 
   /* Верный ответ. Целое число — с разрядами, дробь — так, как её записал автор */
   function right(q, a) {
-    if (q.kind === 'mask') return a.answer;
+    if (masked(q)) return a.answer;
     if (q.kind === 'err') return String(a.answer + 1);
     if (q.options) return T.render(q.options[a.answer]);
     if (a.label) return T.render(a.label);
@@ -56,5 +57,5 @@
     for (const place of el.querySelectorAll('[data-left]')) if (place.textContent !== text) place.textContent = text;
   }
 
-  return {exact, points, given, right, rightLabel, put, waiting, at, tick};
+  return {exact, masked, points, given, right, rightLabel, put, waiting, at, tick};
 });

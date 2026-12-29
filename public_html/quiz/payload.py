@@ -34,7 +34,7 @@ def _question(rnd, opened):
 def _answer(q):
     """Верный ответ. Число — и дробью для шкалы, и так, как его записал автор."""
     shown = kinds.reveal(q)
-    if q['kind'] in (Kind.NUMBER, Kind.NEAREST, Kind.ESTIMATE, Kind.HINTS):
+    if q['kind'] in (Kind.NUMBER, Kind.NEAREST, Kind.ESTIMATE, Kind.HINTS) and not kinds.mask_text(q):
         shown['written'] = q['data']['answer']
     return shown
 
@@ -156,7 +156,7 @@ def _review(rnd, people):
     if kind in kinds.CHOICE:
         tally = Counter(a.value for a in given)
         shown['counts'] = [tally[i] for i in range(len(kinds.options(q)))]
-    elif kind in (Kind.NUMBER, Kind.MASK):
+    elif kind in (Kind.NUMBER, Kind.WORD, Kind.LIST, Kind.MASK):
         shown['right'] = sum(a.correct is True for a in given)
     elif kind in (Kind.NEAREST, Kind.ESTIMATE):
         best = sorted(given, key=lambda a: kinds.deviation(q, a.value))
