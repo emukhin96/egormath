@@ -4,8 +4,12 @@
 проверяет этим условием число участника. Разбор — рекурсивный спуск без
 ``eval``; приоритеты от слабого к сильному: «или», «и», «не», сравнение,
 ``+ -``, ``* /`` (и умножение без знака: ``2n``), унарный минус, ``^``.
-Счёт точный (Fraction). Деление на ноль, дробный показатель и числа больше
-``MAX_VALUE`` означают, что n не подходит, а не ошибку.
+Счёт точный (Fraction). Деление на ноль и дробный показатель означают, что n
+не подходит. Если значение не помещается в ``MAX_VALUE``, проверка не гадает,
+а бросает ``TooBig``: участник вводит число поменьше, подбор идёт дальше.
+
+Условие пишет человек, поэтому счёт ограничен и по работе (``Run.spend``):
+подбор вызывается, пока автор печатает, и не должен занимать сервер.
 """
 import math
 import re
@@ -16,9 +20,14 @@ from sympy import isprime
 
 MAX_LENGTH = 300
 MAX_DEPTH = 30
-MAX_VALUE = 10 ** 30
+MAX_VALUE = 10 ** 300
 MAX_BITS = MAX_VALUE.bit_length()
 SEARCH_LIMIT = 2000
+# Больше участник ввести не может (explanation.md, раздел «Контрпример»)
+MAX_COUNTEREXAMPLE = 1_000_000
+# Работа в условных единицах, примерно микросекундах
+SEARCH_BUDGET = 1_000_000
+MATCH_BUDGET = 200_000
 
 NUMBER, BOOL = 'число', 'условие'
 
@@ -27,8 +36,33 @@ class ConditionError(ValueError):
     """Условие не читается."""
 
 
+class ConditionTooHard(ConditionError):
+    """Условие читается, но подбор чисел занял бы слишком много времени."""
+
+
+class TooBig(ArithmeticError):
+    """Значение при этом n больше предела: верно условие или нет, неизвестно."""
+
+
 class Unfit(ArithmeticError):
-    """Значение не вычисляется при этом n."""
+    """Значение при этом n не определено."""
+
+
+class OutOfBudget(Exception):
+    pass
+
+
+class Run:
+    """Один прогон условия: текущее n и остаток работы."""
+
+    def __init__(self, budget):
+        self.n = None
+        self.left = budget
+
+    def spend(self, cost):
+        self.left -= cost
+        if self.left < 0:
+            raise OutOfBudget
 
 
 def parse_number(text):
@@ -42,24 +76,31 @@ def parse_number(text):
         return None
 
 
-def _is_prime(x):
-    return x.denominator == 1 and x > 1 and bool(isprime(x.numerator))
+def _prime(run, x):
+    bits = x.numerator.bit_length()
+    run.spend(30 + bits * bits // 100 + bits ** 3 // 100_000)
+    return bool(isprime(x.numerator))
 
 
-def _is_composite(x):
-    return x.denominator == 1 and x > 3 and not isprime(x.numerator)
+def _is_prime(run, x):
+    return x.denominator == 1 and x > 1 and _prime(run, x)
 
 
-def _is_square(x):
+def _is_composite(run, x):
+    return x.denominator == 1 and x > 3 and not _prime(run, x)
+
+
+def _is_square(run, x):
     return x.denominator == 1 and x >= 0 and math.isqrt(x.numerator) ** 2 == x
 
 
 FUNCTIONS = {'простое': _is_prime, 'составное': _is_composite, 'квадрат': _is_square}
 
 
-def _checked(x):
+def _checked(run, x):
+    run.spend(2 + (x.numerator.bit_length() + x.denominator.bit_length()) // 50)
     if abs(x.numerator) > MAX_VALUE or x.denominator > MAX_VALUE:
-        raise Unfit
+        raise TooBig
     return x
 
 
@@ -76,7 +117,7 @@ def _power(a, b):
         # Размер результата известен заранее: огромную степень не считаем
         size = max(abs(a.numerator), a.denominator).bit_length() - 1
         if size * abs(b.numerator) > MAX_BITS:
-            raise Unfit
+            raise TooBig
         return a ** b.numerator
     if a == 0:
         return Fraction(1 if b == 0 else 0)
@@ -96,7 +137,7 @@ TOKEN = re.compile(r'делится\s+на(?![а-яё])|[а-яё]+|n|[0-9]+(?:\.
 
 
 class _Parser:
-    """Каждый метод возвращает пару «вид значения, функция от n»."""
+    """Каждый метод возвращает пару «вид значения, функция от Run»."""
 
     def __init__(self, text):
         tokens = TOKEN.findall(text.lower().replace(',', '.'))
@@ -142,20 +183,20 @@ class _Parser:
         node = self.both()
         while self.eat('или'):
             left, right = self.want(BOOL, node), self.want(BOOL, self.both())
-            node = BOOL, lambda n, a=left, b=right: a(n) or b(n)
+            node = BOOL, lambda run, a=left, b=right: a(run) or b(run)
         return node
 
     def both(self):
         node = self.negation()
         while self.eat('и'):
             left, right = self.want(BOOL, node), self.want(BOOL, self.negation())
-            node = BOOL, lambda n, a=left, b=right: a(n) and b(n)
+            node = BOOL, lambda run, a=left, b=right: a(run) and b(run)
         return node
 
     def negation(self):
         if self.eat('не'):
             inner = self.want(BOOL, self.nested(self.negation))
-            return BOOL, lambda n: not inner(n)
+            return BOOL, lambda run: not inner(run)
         return self.comparison()
 
     def comparison(self):
@@ -164,11 +205,11 @@ class _Parser:
         if not sign:
             return node
         left, right, compare = self.want(NUMBER, node), self.want(NUMBER, self.total()), COMPARISONS[sign]
-        return BOOL, lambda n: compare(left(n), right(n))
+        return BOOL, lambda run: compare(left(run), right(run))
 
     def binary(self, sign, node, other):
         left, right, action = self.want(NUMBER, node), self.want(NUMBER, other), ARITHMETIC[sign]
-        return NUMBER, lambda n: _checked(action(left(n), right(n)))
+        return NUMBER, lambda run: _checked(run, action(left(run), right(run)))
 
     def total(self):
         node = self.product()
@@ -187,7 +228,7 @@ class _Parser:
     def signed(self):
         if self.eat('-'):
             inner = self.want(NUMBER, self.nested(self.signed))
-            return NUMBER, lambda n: -inner(n)
+            return NUMBER, lambda run: -inner(run)
         return self.power()
 
     def power(self):
@@ -200,7 +241,7 @@ class _Parser:
         token = self.peek()
         self.pos += 1
         if token == 'n':
-            return NUMBER, Fraction
+            return NUMBER, lambda run: run.n
         if token == '(':
             node = self.nested(self.either)
             self.need(')')
@@ -209,45 +250,54 @@ class _Parser:
             self.need('(')
             inner, test = self.want(NUMBER, self.nested(self.total)), FUNCTIONS[token]
             self.need(')')
-            return BOOL, lambda n: test(inner(n))
+            return BOOL, lambda run: test(run, inner(run))
         if token and token[0] in '0123456789':
             value = Fraction(token)
             if abs(value) > MAX_VALUE or value.denominator > MAX_VALUE:
                 raise ConditionError
-            return NUMBER, lambda n: value
+            return NUMBER, lambda run: value
         raise ConditionError
 
 
 def _listed(text):
-    """Числа через «;» или ``None``, если это не список."""
+    """Числа через «;» без повторов или ``None``, если это не список."""
     values = [parse_number(part) for part in text.split(';')]
     if None in values:
         return None
     if any(value.denominator != 1 for value in values):
         raise ConditionError
-    return [int(value) for value in values]
-
-
-def _clean(text):
-    text = str(text).strip()
-    if not text or len(text) > MAX_LENGTH:
-        raise ConditionError
-    return text
+    return list(dict.fromkeys(int(value) for value in values))
 
 
 @lru_cache(maxsize=256)
-def compile_condition(text):
-    text = _clean(text)
+def _compiled(text):
+    """Список чисел или функция от Run."""
+    text = text.strip()
+    if not text or len(text) > MAX_LENGTH:
+        raise ConditionError
     listed = _listed(text)
-    if listed is not None:
-        return frozenset(listed).__contains__
-    func = _Parser(text).parse()
+    return _Parser(text).parse() if listed is None else listed
+
+
+def _check(func, run, n):
+    run.n = Fraction(n)
+    try:
+        return bool(func(run))
+    except Unfit:
+        return False
+
+
+def compile_condition(text):
+    """Функция «подходит ли n»; бросает ``TooBig``, если проверить n нельзя."""
+    source = _compiled(text)
+    if isinstance(source, list):
+        return source.__contains__
 
     def check(n):
         try:
-            return bool(func(n))
-        except Unfit:
-            return False
+            return _check(source, Run(MATCH_BUDGET), n)
+        except OutOfBudget:
+            raise TooBig from None
     return check
 
 
@@ -255,18 +305,36 @@ def matches(text, n):
     return compile_condition(text)(n)
 
 
+def _candidates(domain):
+    for n in range(1, SEARCH_LIMIT + 1):
+        yield n
+        if domain == 'z':
+            yield -n
+
+
+@lru_cache(maxsize=512)
+def _found(text, domain, limit):
+    source = _compiled(text)
+    if isinstance(source, list):
+        return tuple(n for n in source
+                     if abs(n) <= MAX_COUNTEREXAMPLE and (domain == 'z' or n > 0))[:limit]
+    found, run = [], Run(SEARCH_BUDGET)
+    for n in _candidates(domain):
+        try:
+            if _check(source, run, n):
+                found.append(n)
+        except TooBig:
+            continue
+        except OutOfBudget:
+            if not found:
+                raise ConditionTooHard from None
+            break
+        if len(found) == limit:
+            break
+    return tuple(found)
+
+
 def find(text, domain, limit=5):
     """Первые подходящие числа до 2000. ``domain``: ``'n'`` — натуральные,
     ``'z'`` — целые (после каждого n проверяется −n)."""
-    check = compile_condition(text)
-    listed = _listed(_clean(text))
-    if listed is not None:
-        return [n for n in listed if domain == 'z' or n > 0][:limit]
-    found = []
-    for n in range(1, SEARCH_LIMIT + 1):
-        for candidate in (n, -n) if domain == 'z' else (n,):
-            if check(candidate):
-                found.append(candidate)
-                if len(found) == limit:
-                    return found
-    return found
+    return list(_found(text, domain, limit))

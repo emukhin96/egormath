@@ -14,8 +14,9 @@ class GameHostTests(TestCase):
         self.assertEqual(self.client.get('/problems/', HTTP_HOST=GAME).status_code, 404)
 
     def test_host_case_and_port_do_not_matter(self):
-        response = self.client.get('/problems/', HTTP_HOST='Game.localhost:8000')
-        self.assertEqual(response.status_code, 404)
+        for host in ('Game.localhost:8000', 'game.localhost.', 'game.localhost.:8000'):
+            with self.subTest(host):
+                self.assertEqual(self.client.get('/problems/', HTTP_HOST=host).status_code, 404)
 
     def test_main_host_keeps_its_urls(self):
         self.client.force_login(User.objects.create_superuser('boss'))

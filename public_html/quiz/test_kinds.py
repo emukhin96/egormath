@@ -49,6 +49,10 @@ class ErrorsTests(SimpleTestCase):
             ('est', {'from': 'x'}, 'Введите концы шкалы'),
             ('est', {'parts': 1}, 'Частей шкалы от 2 до 20'),
             ('est', {'view': 'cube'}, 'Выберите ползунок или стакан'),
+            ('est', {'label': 'я' * 201}, 'Подпись длиннее 200 знаков'),
+            ('est', {'label': {}}, 'Подпись длиннее 200 знаков'),
+            ('ctr', {'condition': ' и '.join(['простое(2^521-1+0n)'] * 9) + ' и n<n'},
+             'Условие слишком сложное, упростите его'),
             ('ctr', {'condition': 'n+1'}, 'Исправьте условие'),
             ('ctr', {'condition': 'n < 0'}, 'До 2000 ничего не подошло'),
             ('ctr', {'condition': '2000000'}, 'До 2000 ничего не подошло'),
@@ -62,6 +66,8 @@ class ErrorsTests(SimpleTestCase):
                 self.assert_error(sample(kind, **data), text)
 
     def test_broken_data_is_an_error_not_a_crash(self):
+        for kind in (None, [], {}, 5):
+            self.assertIn('Выберите тип вопроса', kinds.errors({**sample('tf'), 'kind': kind}))
         for kind in Kind.values:
             for data in (None, [], 'x', {}, {'options': [1, None], 'answer': [], 'hints': {}, 'condition': 5}):
                 with self.subTest(kind=kind, data=data):
@@ -105,6 +111,21 @@ class AnswerTests(SimpleTestCase):
         with self.assertRaises(kinds.AnswerError) as caught:
             kinds.clean_answer(q, '-1000001')
         self.assertEqual(caught.exception.code, 'too_big')
+
+    def test_value_too_big_to_check_is_not_marked_wrong(self):
+        q = sample('ctr', condition='не простое(2^n-1)')
+        with self.assertRaises(kinds.AnswerError) as caught:
+            kinds.clean_answer(q, '500000')
+        self.assertEqual(caught.exception.code, 'too_big')
+
+    def test_estimate_ends_of_scale(self):
+        q = sample('est', answer='1/2', **{'from': '1/3', 'to': '2/3'})
+        shown = kinds.public(q, 1)
+        for end, exact in (('from', 1 / 3), ('to', 2 / 3)):
+            self.assertAlmostEqual(float(Fraction(kinds.clean_answer(q, shown[end]))), exact)
+        self.assertEqual(kinds.clean_answer(q, 0.6667), '2/3')
+        tiny = sample('est', answer='0', **{'from': '0', 'to': '0,000000001'})
+        self.assertAlmostEqual(float(Fraction(kinds.clean_answer(tiny, 4e-10))) * 1e10, 4)
 
     def test_small_estimate_from_slider(self):
         q = sample('est')

@@ -14,9 +14,12 @@ data``: таким его хранит и набор, и копия в раун�
 Ответ участника хранится в JSON: номер варианта или целое число — как int,
 остальные числа — строкой точной дроби («25/2»).
 """
+import math
 from fractions import Fraction
 
-from .condition import ConditionError, find, matches, parse_number
+from .condition import (
+    MAX_COUNTEREXAMPLE, ConditionError, ConditionTooHard, TooBig, find, matches, parse_number,
+)
 from .models import Kind
 
 # Типы, у которых ответ бывает верным и неверным; только они меняют серию
@@ -24,7 +27,6 @@ EXACT = {Kind.TRUE_FALSE, Kind.ONE, Kind.NUMBER, Kind.ERROR, Kind.COUNTER, Kind.
 CHOICE = {Kind.TRUE_FALSE, Kind.ONE, Kind.ERROR, Kind.POLL}
 TRUE_FALSE = ['Верно', 'Неверно']
 
-MAX_COUNTEREXAMPLE = 1_000_000
 MAX_TEXT = 1000
 MAX_OPTION = 200
 NEED_NUMBER = 'Введите число, например 12,5 или 1/2'
@@ -52,7 +54,8 @@ def errors(q):
         found.append(f'Пояснение длиннее {MAX_TEXT} знаков')
     if not _is_int(q.get('seconds')) or not 5 <= q['seconds'] <= 300:
         found.append('Время от 5 до 300 секунд')
-    check = _CHECKS.get(q.get('kind'))
+    kind = q.get('kind')
+    check = _CHECKS.get(kind) if isinstance(kind, str) else None
     if check is None:
         return found + ['Выберите тип вопроса']
     return found + check(data if isinstance(data, dict) else {})
@@ -125,6 +128,9 @@ def _check_estimate(data):
         found.append('Частей шкалы от 2 до 20')
     if data.get('view') not in ('line', 'glass'):
         found.append('Выберите ползунок или стакан')
+    label = data.get('label', '')
+    if not isinstance(label, str) or len(label) > MAX_OPTION:
+        found.append(f'Подпись длиннее {MAX_OPTION} знаков')
     return found
 
 
@@ -133,11 +139,11 @@ def _check_counter(data):
         return ['Выберите натуральные или целые числа']
     try:
         numbers = find(str(data.get('condition') or ''), data['domain'])
+    except ConditionTooHard:
+        return ['Условие слишком сложное, упростите его']
     except ConditionError:
         return ['Исправьте условие']
-    if not any(abs(n) <= MAX_COUNTEREXAMPLE for n in numbers):
-        return ['До 2000 ничего не подошло']
-    return []
+    return [] if numbers else ['До 2000 ничего не подошло']
 
 
 def _check_hints(data):
@@ -173,9 +179,10 @@ def clean_answer(q, raw):
             raise AnswerError('bad_choice')
         return raw
     if kind == Kind.ESTIMATE and isinstance(raw, float):
-        # Ползунок присылает число JS; мелкое пришло бы как 1e-05
-        raw = f'{raw:.9f}'
-    number = None if raw is None or isinstance(raw, bool) else parse_number(raw)
+        # Ползунок присылает число JS: мелкое в записи 1e-05 parse_number не читает
+        number = Fraction(raw) if math.isfinite(raw) else None
+    else:
+        number = None if raw is None or isinstance(raw, bool) else parse_number(raw)
     if number is None:
         raise AnswerError('not_number')
     if kind == Kind.COUNTER:
@@ -183,10 +190,23 @@ def clean_answer(q, raw):
             raise AnswerError('wrong_domain')
         if abs(number) > MAX_COUNTEREXAMPLE:
             raise AnswerError('too_big')
+        try:
+            matches(data['condition'], int(number))
+        except TooBig:
+            # Проверить число нельзя: просим другое, а не засчитываем ошибку
+            raise AnswerError('too_big') from None
         return int(number)
-    if kind == Kind.ESTIMATE and not _number(data, 'from') <= number <= _number(data, 'to'):
-        raise AnswerError('bad_choice')
+    if kind == Kind.ESTIMATE:
+        number = _on_scale(q, number)
     return str(number)
+
+
+def _on_scale(q, number):
+    """Концы вроде 1/3 экран знает приближённо, поэтому край шкалы — с допуском."""
+    start, end, slack = _number(q['data'], 'from'), _number(q['data'], 'to'), scale(q) / 1000
+    if not start - slack <= number <= end + slack:
+        raise AnswerError('bad_choice')
+    return min(max(number, start), end)
 
 
 def is_correct(q, value):

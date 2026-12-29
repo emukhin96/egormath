@@ -15,7 +15,7 @@ class GameHostMiddleware:
         self.get_response = get_response
 
     def __call__(self, request):
-        host = request.get_host().rsplit(':', 1)[0].lower()
+        host = request.get_host().rsplit(':', 1)[0].rstrip('.').lower()
         if host in settings.QUIZ_HOSTS:
             # /healthz отвечает и при выключенном разделе: проверка контейнера
             # ходит на первое имя из ALLOWED_HOSTS.
