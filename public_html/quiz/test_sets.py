@@ -175,6 +175,9 @@ class SetTests(QuizCase):
         quiz_set = QuizSet.objects.get()
         self.assertEqual(response.json(), {'url': f'/sets/{quiz_set.pk}/'})
         self.assertEqual((quiz_set.title, quiz_set.is_ready), ('Мои правки копия', True))
+        for payload in ([], {'title': 'Набор', 'questions': 5}):
+            self.assertEqual(self.send('/sets/new/', payload).status_code, 400)
+        self.assertEqual(QuizSet.objects.count(), 1)
 
     def test_s20_unfinished_set_has_no_start(self):
         self.make(broken())

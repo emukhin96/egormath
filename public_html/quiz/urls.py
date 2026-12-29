@@ -15,6 +15,7 @@ urlpatterns = [
     path('accounts/logout/', auth_views.LogoutView.as_view(next_page='login'), name='logout'),
     path('', views_host.index, name='index'),
     path('sets/new/', views_host.set_new, name='set_new'),
+    path('sets/condition/', views_host.condition_check, name='condition_check'),
     path('sets/<int:pk>/', views_host.set_edit, name='set_edit'),
     path('sets/<int:pk>/save/', views_host.set_save, name='set_save'),
     path('sets/<int:pk>/copy/', views_host.set_copy, name='set_copy'),

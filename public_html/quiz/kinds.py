@@ -164,7 +164,7 @@ def _check_estimate(data):
     return found
 
 
-def _check_counter(data):
+def check_counter(data):
     if data.get('domain') not in ('n', 'z'):
         return ['Выберите натуральные или целые числа']
     try:
@@ -189,7 +189,7 @@ _CHECKS = {
     Kind.NEAREST: _check_number,
     Kind.ESTIMATE: _check_estimate,
     Kind.ERROR: _check_error,
-    Kind.COUNTER: _check_counter,
+    Kind.COUNTER: check_counter,
     Kind.HINTS: _check_hints,
     Kind.POLL: _check_options,
 }

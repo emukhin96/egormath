@@ -104,10 +104,11 @@ def copy(quiz_set):
 
 def create_from(owner, payload):
     """Правки из окна, которое опоздало сохранить, — отдельным набором (S17)."""
-    _parse(payload)
+    if not isinstance(payload, dict):
+        raise BadPayload('нужен объект')
     with transaction.atomic():
         quiz_set = create(owner)
-        save(quiz_set, quiz_set.version, {**payload, 'title': copy_title(_text(payload.get('title')))})
+        save(quiz_set, quiz_set.version, {**payload, 'title': copy_title(clean_text(payload.get('title')))})
     return quiz_set
 
 
@@ -119,7 +120,7 @@ def delete(quiz_set):
     quiz_set.delete()
 
 
-def _text(value):
+def clean_text(value):
     """Строка, которую примет база: без нулевых знаков и половинок эмодзи."""
     if not isinstance(value, str):
         return ''
@@ -134,9 +135,9 @@ def _parse(payload):
     raw, bad = payload.get('questions'), payload.get('bad_formulas', [])
     if not isinstance(raw, list) or len(raw) > HARD_QUESTIONS or not isinstance(bad, list):
         raise BadPayload('нужны списки')
-    title = _text(payload.get('title')).strip()[:TITLE_LENGTH]
+    title = clean_text(payload.get('title')).strip()[:TITLE_LENGTH]
     questions = [_question(item) for item in raw]
-    return title, _text(payload.get('editor'))[:36], questions, [i for i in bad if isinstance(i, int)]
+    return title, clean_text(payload.get('editor'))[:36], questions, [i for i in bad if isinstance(i, int)]
 
 
 def _question(item):
@@ -146,12 +147,12 @@ def _question(item):
     token = item.get('image_token')
     return {
         'kind': kind,
-        'text': _text(item.get('text')),
+        'text': clean_text(item.get('text')),
         # 0 — «не задано»: об этом скажет kinds.errors
         'seconds': seconds if type(seconds) is int and 0 <= seconds <= 1000 else 0,
         'double': item.get('double') is True,
-        'explanation': _text(item.get('explanation')),
-        'data': kinds.clean_data(kind, item.get('data'), _text),
+        'explanation': clean_text(item.get('explanation')),
+        'data': kinds.clean_data(kind, item.get('data'), clean_text),
     }, token if isinstance(token, str) else None
 
 

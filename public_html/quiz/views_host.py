@@ -10,8 +10,9 @@ from django.views.decorators.http import require_GET, require_POST
 
 from accounts.decorators import teacher_required
 
-from . import images, sets
-from .models import Question, QuizImage, QuizSet
+from . import images, kinds, sets
+from .condition import find
+from .models import Kind, Question, QuizImage, QuizSet
 
 
 class LoginView(auth_views.LoginView):
@@ -68,7 +69,34 @@ def set_new(request):
 @require_GET
 def set_edit(request, pk):
     quiz_set = _own_set(request, pk)
-    return render(request, 'quiz/set_edit.html', {'quiz_set': quiz_set})
+    questions = [{**sets.as_dict(question), 'problems': question.problems,
+                  'image': question.image and images.public(question.image)}
+                 for question in quiz_set.questions.select_related('image')]
+    # Набор, который ещё не сохраняли, пуст законно: замечания появятся после сохранения
+    untouched = quiz_set.version == 1 and not questions
+    return render(request, 'quiz/set_edit.html', {'quiz_set': quiz_set, 'state': {
+        'id': quiz_set.pk, 'title': quiz_set.title, 'version': quiz_set.version, 'ready': quiz_set.is_ready,
+        'saved_at': quiz_set.updated_at, 'questions': questions,
+        'set_errors': [] if untouched else sets.set_errors(quiz_set.title, len(questions)),
+    }})
+
+
+@teacher_required
+@require_POST
+def condition_check(request):
+    """Числа, которые подходят под условие контрпримера, — под полем ввода."""
+    try:
+        payload = _json(request)
+        if not isinstance(payload, dict):
+            raise sets.BadPayload('нужен объект')
+        data = kinds.clean_data(Kind.COUNTER, payload, sets.clean_text)
+    except sets.BadPayload as error:
+        return JsonResponse({'error': str(error)}, status=400)
+    problems = kinds.check_counter(data)
+    if problems:
+        return JsonResponse({'error': problems[0]})
+    numbers = find(data['condition'], data['domain'], 6)
+    return JsonResponse({'numbers': numbers[:5], 'more': len(numbers) > 5})
 
 
 @teacher_required
