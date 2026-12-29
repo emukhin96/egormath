@@ -13,7 +13,7 @@ from django.views.decorators.http import require_GET, require_POST
 from accounts.decorators import teacher_required
 from livefile import files as livefiles
 
-from . import engine, images, kinds, payload, players, sets
+from . import engine, images, kinds, masks, payload, players, sets
 from .condition import find
 from .models import ONLINE_FOR, Game, Kind, Participant, Question, QuizImage, QuizSet
 
@@ -83,7 +83,7 @@ def set_edit(request, pk):
                  for question in quiz_set.questions.select_related('image')]
     # Набор, который ещё не сохраняли, пуст законно: замечания появятся после сохранения
     untouched = quiz_set.version == 1 and not questions
-    return render(request, 'quiz/set_edit.html', {'quiz_set': quiz_set, 'state': {
+    return render(request, 'quiz/set_edit.html', {'quiz_set': quiz_set, 'mask_help': masks.HELP, 'state': {
         'id': quiz_set.pk, 'title': quiz_set.title, 'version': quiz_set.version, 'ready': quiz_set.is_ready,
         'saved_at': quiz_set.updated_at, 'questions': questions,
         'set_errors': [] if untouched else sets.set_errors(quiz_set.title, len(questions)),
@@ -106,6 +106,55 @@ def condition_check(request):
         return JsonResponse({'error': problems[0]})
     numbers = find(data['condition'], data['domain'], 6)
     return JsonResponse({'numbers': numbers[:5], 'more': len(numbers) > 5})
+
+
+def _mask_request(request):
+    """Поля запроса редактора масок; текст чистится так же, как при сохранении."""
+    payload = _json(request)
+    if not isinstance(payload, dict):
+        raise sets.BadPayload('нужен объект')
+    return payload, {name: sets.clean_text(payload.get(name)) for name in ('mask', 'answer', 'text')}
+
+
+@teacher_required
+@require_POST
+def mask_view(request):
+    """Предпросмотр маски: ошибки, поля телефона и вид на общем экране."""
+    try:
+        _, sent = _mask_request(request)
+    except sets.BadPayload as error:
+        return JsonResponse({'error': str(error)}, status=400)
+    problems = masks.problems(sent['mask'])
+    shown = {} if problems else {'fields': masks.fields(sent['mask']), 'blank': masks.filled(sent['mask'])}
+    return JsonResponse({'problems': problems, **shown})
+
+
+@teacher_required
+@require_POST
+def mask_draft(request):
+    """Маска, созданная по верному ответу."""
+    try:
+        _, sent = _mask_request(request)
+    except sets.BadPayload as error:
+        return JsonResponse({'error': str(error)}, status=400)
+    return JsonResponse({'mask': masks.draft(sent['answer'], sent['text'])})
+
+
+@teacher_required
+@require_POST
+def mask_check(request):
+    """Пробный ответ автора: проверка та же, что в игре."""
+    try:
+        payload, sent = _mask_request(request)
+    except sets.BadPayload as error:
+        return JsonResponse({'error': str(error)}, status=400)
+    if masks.problems(sent['mask']):
+        return JsonResponse({'result': 'broken'})
+    try:
+        right = masks.is_correct(sent['mask'], masks.clean(sent['mask'], payload.get('value')))
+    except masks.MaskAnswerError as error:
+        return JsonResponse({'result': error.code})
+    return JsonResponse({'result': 'right' if right else 'wrong'})
 
 
 @teacher_required

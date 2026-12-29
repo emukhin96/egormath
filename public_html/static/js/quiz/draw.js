@@ -65,7 +65,8 @@
   const clock = q => `<span class="num" data-left>${q.seconds}</span>`;
   const count = at => `<span>${at.no} из ${at.total}</span>`;
   const scale = q => q.view === 'glass' ? `<span class="flask">${glass(q, null, {fit: true})}</span>` : `<div class="mida">${ruler(q)}</div>`;
-  const extra = q => q.options ? options(q) : q.hints ? hints(q) : q.kind === 'est' ? scale(q) : '';
+  const blank = q => q.blank ? `<div class="mida blank">${q.blank}</div>` : '';
+  const extra = q => q.options ? options(q) : q.hints ? hints(q) + blank(q) : q.kind === 'est' ? scale(q) : blank(q);
 
   /* Вопрос на общем экране: [классы, разметка] */
   function screen(q, at) {
@@ -86,6 +87,7 @@
     const send = '<span class="btn">Ответить</span>', cls = 'lv' + (q.image ? ' im wh' : '');
     if (q.options) return [cls, top + options(q)];
     if (q.kind === 'est') return [cls, top + `<div class="mida c">${(q.view === 'glass' ? glass : ruler)(q, null, {knob: true})}</div>` + send];
+    if (q.fields !== undefined) return [cls, top + (q.hints ? hints(q) : '') + `<form class="mida mask" id="trial-form">${q.fields}</form><button class="btn" form="trial-form" ${q.fields ? '' : 'disabled'}>Проверить</button>`];
     return [cls, top + (q.hints ? hints(q) : '') + '<div class="mida"><span class="in">Число</span>'
       + (q.kind === 'near' ? '<p>Чем ближе, тем больше очков. Скорость не важна.</p>' : '') + '</div>' + send];
   }

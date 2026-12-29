@@ -37,6 +37,23 @@ test('формула не может вставить ссылку или раз
   assert.ok(!/href=|class="[^"]*evil/.test(html));
 });
 
+test('маска в типах: своя, собранная из ответа и никакой', () => {
+  const word = {...Draft.blank('word'), word: ' Пифагор '};
+  assert.equal(Draft.maskText(word), '{{word: Пифагор}}');
+  assert.equal(Draft.maskText(Draft.blank('word')), '');
+  assert.equal(Draft.maskText({...word, masked: true, mask: 'Это {{word: он}}'}), 'Это {{word: он}}');
+  const list = {...Draft.blank('list'), items: ['а', '', 'б', '', '', '']};
+  assert.equal(Draft.maskText(list), '');
+  assert.equal(Draft.maskText({...list, item: 2}), '{{choice: а|*б}}');
+  assert.deepEqual(Draft.payload({...list, item: 2}).data, {options: ['а', 'б'], answer: 1, mask: ''});
+  const num = {...Draft.blank('num'), number: '12', mask: '{{number: 5}}'};
+  assert.equal(Draft.maskText(num), '');
+  assert.deepEqual(Draft.payload(num).data, {answer: '12', mask: ''});
+  assert.equal(Draft.payload({...num, masked: true}).data.mask, '{{number: 5}}');
+  assert.equal(Draft.preview(num).fields, undefined);
+  assert.equal(Draft.preview({...num, masked: true}).fields, '');
+});
+
 test('формула под курсором', () => {
   const s = 'Угол $\\alpha$ и 5\\$ и $x$';
   assert.deepEqual(T.formulaAt(s, 8, 8), {from: 5, to: 13, tex: '\\alpha'});
@@ -100,10 +117,11 @@ test('черновик: пустые варианты отброшены, вер
 
 test('черновик: вопрос после сохранения и открытия тот же', () => {
   const data = {
-    tf: {answer: 1}, one: {options: ['1', '2'], answer: 0}, num: {answer: '1/2'}, near: {answer: '5'},
+    tf: {answer: 1}, one: {options: ['1', '2'], answer: 0}, num: {answer: '1/2', mask: ''}, near: {answer: '5'},
+    word: {answer: 'да|ага', mask: 'Ответ {{word: да}}'}, list: {options: ['a', 'b'], answer: 1, mask: ''},
     est: {answer: '3/8', label: '$\\frac{3}{8}$', from: '0', to: '1', parts: 4, view: 'glass'},
     err: {options: ['a', 'b', 'c'], answer: 2}, ctr: {condition: 'n > 5', domain: 'z'},
-    hint: {hints: ['a', 'b'], answer: '36'}, poll: {options: ['x', 'y', 'z']},
+    hint: {hints: ['a', 'b'], answer: '36', mask: '{{number: 36}}'}, poll: {options: ['x', 'y', 'z']},
   };
   for (const kind in data) {
     const q = {kind, text: 'Т', seconds: 25, double: true, explanation: 'П', data: data[kind], image, problems: ['Х']};

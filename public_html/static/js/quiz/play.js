@@ -9,6 +9,7 @@
   // Работает последняя открытая вкладка: сервер различает их по этому номеру
   const tab = [...crypto.getRandomValues(new Uint8Array(12))].map(b => b.toString(16).padStart(2, '0')).join('');
   const NEED_NUMBER = 'Введите число, например 12,5 или 1/2';
+  const Mask = window.QuizMask;
   const JOIN_ERRORS = {empty_name: 'Введите имя', long_name: 'Имя длиннее 20 знаков'};
 
   const L = {state: null, offline: false, name: '', joining: false, error: '', round: 0, draft: null, sending: null, retrying: false, sent: null, late: 0};
@@ -46,17 +47,20 @@
 
   const head = s => `<div class="row"><span>${s.round_no} из ${s.rounds}</span><span class="num" data-left></span></div>`;
   const place = s => `<p class="mid">${s.me.place}-е место</p>`;
-  const value = () => L.sent?.round === L.state.round_no ? L.sent.value : L.state.value;
+  // Ответ по маске телефон отправляет полями, а показать может только разметку с сервера
+  const value = () => typeof L.state.value === 'string' && V.masked(L.state.question) || L.sent?.round !== L.state.round_no ? L.state.value : L.sent.value;
 
   function mine(q, v, title) {
-    const shown = q.kind === 'est' ? '' : q.options && q.kind !== 'err' ? (q.kind === 'tf' ? q.options[v] : D.LETTERS[v]) : V.given(q, v);
-    return `<div class="mida">${title}${shown ? `<p class="mid">${shown}</p>` : ''}</div>`;
+    const shown = q.kind === 'est' ? '' : V.masked(q) ? V.given(q, v) : q.options && q.kind !== 'err' ? (q.kind === 'tf' ? q.options[v] : D.LETTERS[v]) : V.given(q, v);
+    return `<div class="mida">${title}${shown ? `<div class="mid">${shown}</div>` : ''}</div>`;
   }
 
   function question(s) {
     const q = s.question, cls = 'lv' + (q.image ? ' im wh' : '');
     const top = head(s) + `<p class="q">${tx(q.text)}</p>` + (q.image ? `<div class="pic">${D.picture(q.image)}</div>` : '')
       + (q.kind === 'poll' ? '<p>Без очков</p>' : '');
+    // Поля маски не перерисовываем: в них набранный ответ. Остальное меняет paintMask
+    if (V.masked(q)) return [cls, top + (q.hints ? '<div id="hints"></div>' : '') + `<form class="mida mask" id="mask">${q.fields}</form><p class="err" role="alert"></p><p class="note" role="status"></p><button class="btn" form="mask">Ответить</button>`];
     const lost = L.retrying ? 'Нет связи. Отправляем ещё раз…' : L.offline ? 'Нет связи. Проверьте интернет.' : '';
     const note = lost && `<p class="note" role="status">${lost}</p>`;
     if (L.sending) return [cls, top + (q.hints ? D.hints(q) : '') + mine(q, L.sending.value, note || '<p role="status">Отправляем…</p>')];
@@ -66,6 +70,20 @@
     return [cls, top + (q.hints ? D.hints(q) : '') + note + `<form class="mida" id="number">
       <input id="answer" class="in ${error ? 'e' : ''}" inputmode="${q.domain === 'z' ? 'text' : 'decimal'}" maxlength="60" enterkeyhint="send" placeholder="Число" aria-label="Ответ" autocomplete="off" value="${esc(L.draft ?? '')}">
       ${error}${q.kind === 'near' ? '<p>Чем ближе, тем больше очков. Скорость не важна.</p>' : ''}</form><button class="btn" form="number">Ответить</button>`];
+  }
+
+  function paintMask() {
+    const form = box.querySelector('#mask'), say = (selector, text) => {
+      const p = box.querySelector(selector);
+      p.hidden = !text;
+      if (p.textContent !== text) p.textContent = text;
+    };
+    if (!form) return;
+    const open = box.querySelector('#hints'), hints = open && D.hints(L.state.question);
+    if (open && open.shown !== hints) { open.innerHTML = open.shown = hints; }
+    form.inert = box.querySelector('[form=mask]').disabled = !!L.sending;
+    say('.err', L.error);
+    say('.note', L.retrying ? 'Нет связи. Отправляем ещё раз…' : L.sending ? 'Отправляем…' : L.offline ? 'Нет связи. Проверьте интернет.' : '');
   }
 
   /* Отметка на шкале: число под ней телефон не называет */
@@ -87,7 +105,7 @@
         ${r.bonus ? `<p>${r.base} и ещё ${r.bonus} за ${s.me.streak} верных подряд</p>` : ''}
         <p>${r.only ? 'Верный ответ только у вас' : r.speed_place + '-е место по скорости'}</p></div>` + place(s)];
     }
-    return ['', `<div class="mida"><p class="big">Неверно</p><p>${V.rightLabel(q)}</p><p class="num fits">${V.right(q, a)}</p><p>${tx(a.explanation)}</p></div>` + place(s)];
+    return ['', `<div class="mida"><p class="big">Неверно</p><p>${V.rightLabel(q)}</p><div class="num fits ${V.masked(q) ? 'long' : ''}">${V.right(q, a)}</div><p>${tx(a.explanation)}</p></div>` + place(s)];
   }
 
   const table = s => `<div class="mida"><p class="big">${s.me.place}-е место</p><p class="num">${T.format(s.me.score)}</p>
@@ -97,12 +115,15 @@
     const {right, total, voided, mistakes} = s.summary;
     return `<p class="big">${s.me.place}-е место</p><p class="num">${T.format(s.me.score)}</p>
       ${voided ? `<p>Игра завершена досрочно. Вопрос ${voided} не засчитан.</p>` : ''}${total ? `<p>Верно ${right} из ${total}</p>` : ''}
-      ${mistakes.length ? `<p class="mid gap">Ошибки</p>${mistakes.map(m => `<p><b>${tx(m.question.text)}</b><br>${m.question.kind === 'ctr' ? 'Подходит' : 'Ответ'}: ${
-        ['err', 'tf'].includes(m.question.kind) ? V.given(m.question, m.answer.answer) : V.right(m.question, m.answer)}. ${m.value == null ? 'Вы не ответили' : 'Вы: ' + V.given(m.question, m.value)}</p>`).join('')}` : ''}`;
+      ${mistakes.length ? `<p class="mid gap">Ошибки</p>${mistakes.map(m => `<div class="para"><b>${tx(m.question.text)}</b><br>${m.question.kind === 'ctr' ? 'Подходит' : 'Ответ'}: ${
+        ['err', 'tf'].includes(m.question.kind) ? V.given(m.question, m.answer.answer) : V.right(m.question, m.answer)}${V.masked(m.question) ? '<br>' : '. '}${m.value == null ? 'Вы не ответили' : 'Вы: ' + V.given(m.question, m.value)}</div>`).join('')}` : ''}`;
   }
 
   function draw() {
-    V.put(box, ...view());
+    const fresh = V.put(box, ...view()), mask = box.querySelector('#mask');
+    if (fresh && mask) Mask.start(mask);
+    else if (fresh) Mask.hide();
+    paintMask();
     if (L.state) V.tick(box, L.state);
   }
 
@@ -167,13 +188,14 @@
       const reply = await Net.send(config.base + 'answer/', {tab, round_no: round, value: raw}, {
         until: s.closes_at, onRetry() { if (L.sending === sending) { L.retrying = true; draw(); } }});
       result = reply ? reply.result : 'late';
-      if (result === 'early') await new Promise(done => setTimeout(done, 150));
-    } while (result === 'early');
+      // busy — вычислитель занят другими ответами; время ответа сервер запомнил
+      if (result === 'early' || result === 'busy') await new Promise(done => setTimeout(done, result === 'early' ? 150 : 300 + Math.random() * 500));
+    } while (result === 'early' || result === 'busy');
     // Пока ответ шёл, игра могла перейти к другому вопросу
     if (L.sending !== sending) return;
     L.sending = null;
     L.retrying = false;
-    if (result === 'accepted') L.sent = sending;
+    if (result === 'accepted') { L.sent = sending; if (V.masked(s.question)) net.refresh(); } // запись ответа по маске рисует сервер
     else if (result === 'late') L.late = round;
     else if (result === 'removed' || result === 'replaced') net.refresh();
     else L.error = numberError(s.question, result);
@@ -181,6 +203,7 @@
   }
 
   function numberError(q, code) {
+    if (V.masked(q)) return Mask.ERRORS[code] || Mask.ERRORS.unreadable;
     if (code === 'wrong_domain') return `Введите ${q.domain === 'z' ? 'целое' : 'натуральное'} число`;
     return code === 'too_big' ? 'Введите число поменьше' : NEED_NUMBER;
   }
@@ -237,7 +260,7 @@
     if (button?.dataset.answer) send(+button.dataset.answer);
     if (button?.dataset.do === 'mark' && L.draft != null) send(L.draft);
   });
-  box.addEventListener('submit', e => { e.preventDefault(); if (e.target.id === 'join') join(); else sendNumber(); });
+  box.addEventListener('submit', e => { e.preventDefault(); if (e.target.id === 'join') join(); else if (e.target.id === 'mask') { Mask.hide(); send(Mask.values(e.target)); } else sendNumber(); });
   box.addEventListener('input', e => {
     if (e.target.id === 'name') L.name = e.target.value;
     if (e.target.id === 'answer') L.draft = e.target.value;

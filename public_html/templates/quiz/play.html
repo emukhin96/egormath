@@ -7,11 +7,14 @@
 {% block scripts %}
 {{ config|json_script:'config' }}
 <script defer src="{% static 'vendor/katex/katex.min.js' %}"></script>
+{% if has_masks %}<script defer src="{% static 'vendor/mathlive/mathlive.min.js' %}"></script>
+<script defer src="{% static 'js/mask.js' %}"></script>{% endif %}
 <script defer src="{% static 'js/livefile.js' %}"></script>
 <script defer src="{% static 'js/quiz/text.js' %}"></script>
 <script defer src="{% static 'js/quiz/draw.js' %}"></script>
 <script defer src="{% static 'js/quiz/clock.js' %}"></script>
 <script defer src="{% static 'js/quiz/view.js' %}"></script>
 <script defer src="{% static 'js/quiz/net.js' %}"></script>
+<script defer src="{% static 'js/quiz/maskform.js' %}"></script>
 <script defer src="{% static 'js/quiz/play.js' %}"></script>
 {% endblock %}

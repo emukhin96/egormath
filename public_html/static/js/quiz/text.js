@@ -32,6 +32,31 @@
     return html;
   }
 
+  /* Формулы внутри готовой разметки маски: рисуем только текстовые куски */
+  function maths(root) {
+    for (const mask of root.querySelectorAll('.mask-answer')) {
+      const walk = document.createTreeWalker(mask, 4), texts = [];
+      while (walk.nextNode()) if (walk.currentNode.data.includes('$') && !walk.currentNode.parentElement.closest('math-field')) texts.push(walk.currentNode);
+      for (const node of texts) {
+        const span = document.createElement('span');
+        span.innerHTML = render(node.data);
+        node.replaceWith(span);
+      }
+      for (const value of mask.querySelectorAll('.mask-value')) {
+        if (/^-[\d.,/]+$/.test(value.textContent.trim())) value.textContent = value.textContent.replace('-', '−');
+      }
+      /* «x₂ =» не отрывается от своего поля при переносе строки */
+      for (const slot of mask.querySelectorAll('.mask-slot')) {
+        const text = slot.previousElementSibling, label = text?.matches('.mask-text') && [...text.querySelectorAll('.fx')].pop();
+        if (!label || label.nextSibling?.data?.trim() || label.nextElementSibling) continue;
+        const line = document.createElement('span');
+        line.className = 'mask-line';
+        slot.before(line);
+        line.append(label, slot);
+      }
+    }
+  }
+
   /* Формулы, которые KaTeX не читает, и знак доллара без пары */
   function badFormulas(text) {
     return String(text ?? '').split(PARTS).flatMap((part, i) => {
@@ -98,5 +123,5 @@
     }
   }
 
-  return {render, badFormulas, formulaAt, number, format, plural, esc, fit};
+  return {render, maths, badFormulas, formulaAt, number, format, plural, esc, fit};
 });

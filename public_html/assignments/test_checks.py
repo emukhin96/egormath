@@ -709,3 +709,28 @@ class MaskModelTests(TestCase):
         # Пустой JSON — старое представление
         part.answer_json = {}
         self.assertEqual(part.display_answer, '')
+
+
+class WordSlotTests(SimpleTestCase):
+    """Поле {{word: …}}: буква или слово."""
+
+    def verdict(self, mask, value):
+        return check_mask(parse_mask(mask), {'s1': value})[0]
+
+    def test_spelling_that_does_not_matter(self):
+        for value in ('Пифагор', 'пифагор', ' ПИФАГОР ', 'теорема  Пифагора.'):
+            with self.subTest(value):
+                self.assertEqual(self.verdict('{{word: Пифагор|теорема Пифагора}}', value), 'ok')
+        self.assertEqual(self.verdict('{{word: ёлка}}', 'Елка'), 'ok')
+        self.assertEqual(self.verdict('{{word: А}}', 'a'), 'ok')
+        self.assertEqual(self.verdict('{{word: кое–что}}', 'кое-что'), 'ok')
+
+    def test_wrong(self):
+        for value in ('Пифагора', 'Евклид', 'sin x', '12'):
+            with self.subTest(value):
+                self.assertEqual(self.verdict('{{word: Пифагор}}', value), 'wrong')
+
+    def test_author_error(self):
+        for mask in ('{{word: }}', '{{word: |}}', '{{word: .}}'):
+            with self.subTest(mask):
+                self.assertFalse(parse_mask(mask).is_valid)

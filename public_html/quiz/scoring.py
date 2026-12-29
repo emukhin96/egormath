@@ -22,6 +22,8 @@ class Entry:
     value: object
     elapsed_ms: int | None
     streak: int
+    # Верность, посчитанная при приёме; ``None`` — посчитать здесь
+    correct: bool | None = None
 
 
 @dataclass(frozen=True)
@@ -73,7 +75,8 @@ def _estimate_base(q, entry):
 def score_round(q, mode, players):
     answered = [entry for entry in players if entry.value is not None]
     exact = q['kind'] in EXACT
-    right = {e.pk: e.elapsed_ms for e in answered if exact and is_correct(q, e.value)}
+    right = {e.pk: e.elapsed_ms for e in answered
+             if exact and (is_correct(q, e.value) if e.correct is None else e.correct)}
     if exact:
         bases = {e.pk: _exact_base(q, mode, e) for e in answered if e.pk in right}
     elif q['kind'] == Kind.NEAREST:
