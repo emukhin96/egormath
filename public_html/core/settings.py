@@ -59,6 +59,16 @@ ALLOWED_HOSTS = [
     if h.strip()
 ]
 
+# Портал викторин (quiz/) отвечает на своём хосте со своим набором адресов
+# (quiz/middleware.py). На проде закрыт, пока QUIZ_ENABLED не равен 1.
+QUIZ_ENABLED = _flag(read_secret('QUIZ_ENABLED', '1' if DEBUG else '0'))
+QUIZ_HOSTS = [
+    h.strip().lower()
+    for h in read_secret('QUIZ_HOSTS', 'game.localhost' if DEBUG else 'game.egor.am').split(',')
+    if h.strip()
+]
+ALLOWED_HOSTS += [h for h in QUIZ_HOSTS if h not in ALLOWED_HOSTS]
+
 INSTALLED_APPS = [
     'django.contrib.admin',
     'django.contrib.auth',
@@ -74,9 +84,11 @@ INSTALLED_APPS = [
     'workaudit',
     'canvas',
     'livefile',
+    'quiz',
 ]
 
 MIDDLEWARE = [
+    'quiz.middleware.GameHostMiddleware',
     'django.middleware.security.SecurityMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',
     'django.middleware.common.CommonMiddleware',
