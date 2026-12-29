@@ -791,6 +791,59 @@ if (!part || part === 'game') {
   });
   const left = page => page.getByText('Вы ушли со страницы').count();
 
+  test('S163 S165 S167 S168 S170 S175: время и пропуск следующего вопроса', async () => {
+    const q = [{...Q.one, text: 'Первый'}, {...Q.num, text: 'Второй', seconds: 30}, {...Q.num, text: 'Третий', seconds: 30}, {...Q.num, text: 'Четвёртый', seconds: 30}, {...Q.num, text: 'Пятый'}];
+    const panel = await host(), code = await launch(panel, q, 'Время');
+    const [anna, lev] = await Promise.all(['Аня', 'Лев'].map(name => phone(code, name)));
+    const opened = panel.waitForEvent('popup');
+    await panel.getByRole('link', {name: 'Общий экран'}).click();
+    const wall = await opened;
+    await wall.setViewportSize({width: 1280, height: 720});
+    await panel.getByText('2 из 30').waitFor();
+    await shot(anna, 'time-phone-lobby');
+    await shot(wall, 'time-wall-lobby');
+    await panel.getByText('Первый вопрос').click();
+    await see(panel, 'Первый');
+    await shot(panel, 'time-lobby');
+    const skip = async () => { await panel.locator('#ask-skip').click(); await panel.locator('#ask .x').click(); };
+    await skip();
+    await see(panel, 'Второй');
+
+    // Быстрые нажатия не теряются, раздел остаётся открытым
+    for (let i = 0; i < 3; i++) await panel.locator('#time-more').click();
+    await panel.getByText('60 с').waitFor();
+    await panel.waitForTimeout(1500);
+    assert.equal(await panel.locator('.timing b').innerText(), '60 с');
+    await button(panel, 'Начать').click();
+    await see(anna, 'Второй');
+    await anna.waitForTimeout(2300);
+    assert.ok(+(await anna.locator('.num').first().innerText()) > 50);
+    await shot(anna, 'time-phone');
+    await shot(wall, 'time-wall');
+    await panel.locator('#ask-skip').click();
+    await see(panel, 'Ответы на него исчезнут. Вернуться к нему будет нельзя.');
+    await shot(panel, 'time-ask');
+    await panel.locator('#ask .x').click();
+
+    await see(panel, 'Третий');
+    await panel.locator('#time-less').click();
+    await panel.getByText('25 с').waitFor();
+    await shot(panel, 'time-table');
+    await shot(anna, 'time-phone-table');
+    await shot(wall, 'time-wall-table');
+    await skip();
+    await see(panel, 'Четвёртый');
+    await skip();
+    await see(panel, 'Пятый');
+    await panel.locator('#ask-skip').click();
+    await see(panel, 'Он последний, игра закончится.');
+    await panel.locator('#ask .x').click();
+    await see(panel, 'Запустить ещё раз');
+    assert.equal(await anna.getByText('не засчитан').count(), 0);
+    await shot(anna, 'time-phone-end');
+    await close([anna, lev]);
+  });
+
   test('S145 S149 S153 S154 S159 S160: уход со страницы и копирование', async () => {
     const panel = await host(), code = await launch(panel, [{...Q.one, text: 'Чему равно $17+x^2$ при $x=25$?', seconds: 120}, {...Q.num, seconds: 120}], 'Контроль');
     const [anna, lev] = await Promise.all(['Аня', 'Лев'].map(name => phone(code, name)));
