@@ -90,5 +90,5 @@
       + (q.kind === 'near' ? '<p>Чем ближе, тем больше очков. Скорость не важна.</p>' : '') + '</div>' + send];
   }
 
-  return {glass, ruler, lines, options, hints, picture, screen, phone, LETTERS};
+  return {glass, ruler, liquid, lines, options, hints, picture, screen, phone, LETTERS};
 });

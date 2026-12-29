@@ -141,3 +141,87 @@ test('черновик: ошибки формул во всех видимых �
   assert.deepEqual(Draft.badFormulas(d), []);
   assert.deepEqual(Draft.badFormulas({...Draft.blank('est'), label: '$\\sqrt{$'}), ['$\\sqrt{$']);
 });
+
+const V = js('view.js'), makeClock = js('clock.js'), makeNet = js('net.js');
+
+test('часы: телефон отстаёт на 10 минут', () => {
+  const real = {t: 1_000_000_000}, phone = () => real.t - 600_000, clock = makeClock(phone);
+  const ask = (there, back) => {
+    const sent = phone(); real.t += there; const server = real.t; real.t += back;
+    clock.sync(server, sent, phone());
+  };
+  ask(900, 100);
+  ask(50, 50);
+  assert.ok(Math.abs(clock.now() - real.t) < 50, String(clock.now() - real.t));
+  // Медленный ответ не портит поправку
+  ask(2000, 10);
+  assert.ok(Math.abs(clock.now() - real.t) < 50);
+});
+
+test('часы: на телефоне перевели время посреди игры', () => {
+  const real = {t: 1_000_000_000}, shift = {ms: 0}, phone = () => real.t + shift.ms, clock = makeClock(phone);
+  const ask = () => { const sent = phone(); real.t += 60; const server = real.t; real.t += 60; clock.sync(server, sent, phone()); };
+  real.t += 10; clock.sync(real.t, phone() - 10, phone());
+  shift.ms = 3_600_000;
+  ask();
+  assert.ok(Math.abs(clock.now() - real.t) < 50);
+});
+
+const online = async (t, reply, body) => {
+  const before = globalThis.fetch;
+  globalThis.fetch = reply;
+  t.after(() => { globalThis.fetch = before; });
+  return body();
+};
+const response = data => ({redirected: false, status: 200, json: async () => data});
+
+test('S102: отправка повторяется после обрыва и прекращается в срок', async t => {
+  const clock = makeClock(() => Date.now()), net = makeNet(clock, null);
+  let tries = 0, retries = 0;
+  await online(t, async () => { if (++tries < 3) throw new Error('нет сети'); return response({result: 'accepted'}); }, async () => {
+    assert.deepEqual(await net.send('/x', {}, {pause: 5, onRetry: () => retries++}), {result: 'accepted'});
+    assert.deepEqual([tries, retries], [3, 2]);
+    tries = -1e9;
+    const start = Date.now();
+    assert.equal(await net.send('/x', {}, {pause: 5, until: Date.now() + 60}), null);
+    assert.ok(Date.now() - start < 1000);
+  });
+});
+
+test('связь: два неудачных запроса подряд — нет связи, потом есть', async t => {
+  const clock = makeClock(() => Date.now()), seen = [];
+  let broken = false;
+  const net = makeNet(clock, {watch: () => ({changed: async () => true, ack() {}})});
+  await online(t, async () => { if (broken) throw new Error('нет сети'); return response({phase: 'lobby'}); }, async () => {
+    const link = net.start({liveUrl: '', stateUrl: () => '/s', onState() {}, onOffline: is => seen.push(is)});
+    await link.refresh();
+    broken = true;
+    await link.refresh();
+    assert.ok(!seen.includes(true));
+    await link.refresh();
+    assert.equal(seen.at(-1), true);
+    broken = false;
+    await link.refresh();
+    assert.equal(seen.at(-1), false);
+    link.stop();
+  });
+});
+
+test('вопрос не виден раньше opens_at', () => {
+  const box = {querySelectorAll: () => [], style: {setProperty() { throw new Error('таймер пошёл раньше'); }}};
+  const state = {phase: 'question', opens_at: 5, closes_at: 100};
+  assert.equal(V.waiting(state), true);
+  V.tick(box, state);
+  assert.equal(V.waiting({...state, opens_at: 0}), false);
+  assert.equal(V.waiting({...state, phase: 'table'}), false);
+});
+
+test('ответы словами', () => {
+  assert.equal(V.given({kind: 'num'}, '25/2'), '12,5');
+  assert.equal(V.given({kind: 'ctr'}, 40), '40');
+  assert.equal(V.given({kind: 'err', options: ['a', 'b']}, 1), 'строка 2');
+  assert.equal(V.right({kind: 'num'}, {answer: 1 / 3, written: '1/3'}), '1/3');
+  assert.equal(V.right({kind: 'num'}, {answer: 12.5, written: '12.5'}), '12,5');
+  assert.equal(V.right({kind: 'near'}, {answer: 604800, written: '604800'}), '604 800');
+  assert.equal(V.points(1021), '1 021 очко');
+});

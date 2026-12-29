@@ -6,14 +6,16 @@
 import hashlib
 import secrets
 import unicodedata
+from datetime import timedelta
 
 from django.db import transaction
 from django.utils import timezone
 
 from . import engine
-from .models import Game, Participant
+from .models import ONLINE_FOR, Game, Participant
 
 MAX_PLAYERS = 30
+RETURN_FOR = timedelta(seconds=5)
 NAME_LENGTH = Participant._meta.get_field('name').max_length
 TAB_LENGTH = Participant._meta.get_field('tab').max_length
 Status = Participant.Status
@@ -92,8 +94,8 @@ def enter(game, device_token, tab, now):
     was_online = participant.is_online(now)
     participant.tab, participant.seen_at = clean_tab(tab), now
     participant.save(update_fields=['tab', 'seen_at'])
-    if not was_online:
-        engine.touch(game, 'quiz-host')
+    # Прежняя вкладка, если она открыта, узнает об этом сразу
+    engine.touch(game, 'quiz' if was_online else 'quiz-host')
     return participant
 
 
@@ -113,11 +115,11 @@ def heartbeat(participant, tab, now):
 
 
 def leave(participant, tab, now):
-    """Страница закрыта. Запрос приходит последним, поэтому вкладку сверяем."""
-    if not Participant.objects.filter(pk=participant.pk, tab=tab).update(seen_at=None):
-        return
-    engine.touch(participant.game, 'quiz-host')
-    engine.close_if_answered(participant.game_id, now)
+    """Страница закрыта. Запрос приходит последним, поэтому вкладку сверяем.
+    Связь гаснет через ``RETURN_FOR``: тот, кто обновил страницу, ещё вернётся,
+    и вопрос не должен закрыться у него под руками."""
+    until = now - ONLINE_FOR + RETURN_FOR
+    Participant.objects.filter(pk=participant.pk, tab=tab, seen_at__gt=until).update(seen_at=until)
 
 
 def remove(participant, now):

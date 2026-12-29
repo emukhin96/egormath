@@ -235,8 +235,9 @@ class GameUrlTests(QuizCase):
 
     def test_leave(self):
         self.phone(0, 'join', name='Аня')
+        before = Participant.objects.get().seen_at
         self.phone(0, 'leave')
-        self.assertFalse(self.get(f'/host/{self.game.pk}/state/').json()['people'][0]['online'])
+        self.assertLess(Participant.objects.get().seen_at, before)
 
     def test_foreign_host(self):
         from .test_sets import teacher

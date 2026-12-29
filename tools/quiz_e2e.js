@@ -1,5 +1,5 @@
 // Сквозная проверка викторин в настоящем браузере. Запуск из корня проекта:
-//   node tools/quiz_e2e.js --part editor [--shots каталог]
+//   node tools/quiz_e2e.js [--part editor|play|game] [--shots каталог]
 // Нужен Playwright. Сервер, база и media — свои, во временном каталоге.
 const {test, before, after} = require('node:test');
 const assert = require('node:assert/strict');
@@ -427,5 +427,257 @@ if (!part || part === 'editor') {
       assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), name);
     }
     await shot(page, 'narrow');
+  });
+}
+
+/* --- Игра --- */
+
+const Q = {
+  tf: {kind: 'tf', text: 'Число 1 простое', data: {answer: 1}},
+  one: {kind: 'one', text: 'Сторону квадрата увеличили в 3 раза. Во сколько раз выросла площадь?', data: {options: ['3', '6', '9', '27'], answer: 2}},
+  num: {kind: 'num', text: 'Сколько стоит мяч?', data: {answer: '12,5'}},
+  near: {kind: 'near', text: 'Сколько секунд в неделе?', data: {answer: '604800'}},
+  poll: {kind: 'poll', text: 'Какую тему повторить?', data: {options: ['Проценты', 'Площади']}},
+  est: {kind: 'est', text: 'Налейте $\\frac{3}{8}$ стакана', data: {answer: '3/8', label: '$\\frac{3}{8}$', from: '0', to: '1', parts: 4, view: 'glass'}},
+  err: {kind: 'err', text: 'В какой строке первая ошибка?', data: {options: ['$a=b$', '$a^2=ab$', '$a+b=b$'], answer: 2}},
+  ctr: {kind: 'ctr', text: 'При любом $n$ число $n^2+n+41$ простое', data: {condition: 'не простое(n^2+n+41)', domain: 'n'}},
+  hint: {kind: 'hint', text: 'Какое число задумано?', data: {hints: ['Оно двузначное', 'Это точный квадрат', 'Сумма цифр 9', 'Оно чётное'], answer: '36'}},
+};
+
+/* Набор сразу через сервер, запуск — кнопками */
+async function launch(page, questions, title) {
+  const status = await page.evaluate(async body => (await fetch('/sets/new/', {method: 'POST', body: JSON.stringify(body), headers: {
+    'Content-Type': 'application/json', 'X-CSRFToken': document.querySelector('[name=csrfmiddlewaretoken]').value}})).status,
+  {title, questions: questions.map(q => ({seconds: 60, double: false, explanation: 'Пояснение', ...q}))});
+  assert.equal(status, 200);
+  await page.goto(base + '/');
+  await page.locator('.sets li').filter({hasText: title + ' копия'}).getByRole('button', {name: 'Запустить'}).click();
+  await page.getByLabel('За точность').check();
+  await button(page, 'Создать').last().click();
+  await page.getByText('0 из 30').waitFor();
+  const link = page.locator('.panel .mid').first();
+  return (await link.textContent()).split('/')[1];
+}
+async function phone(code, name, size = {width: 390, height: 844}) {
+  const context = await browser.newContext({viewport: size, locale: 'ru', hasTouch: true, isMobile: true, deviceScaleFactor: shots ? 2 : 1});
+  const page = await context.newPage();
+  page.errors = [];
+  page.on('pageerror', e => page.errors.push(String(e)));
+  page.setDefaultTimeout(8000);
+  await page.goto(`${base}/${code.toLowerCase()}`);
+  if (name) {
+    await page.getByLabel('Ваше имя').fill(name);
+    await button(page, 'Войти').click();
+    await page.getByText('Ждём начала').waitFor();
+  }
+  return page;
+}
+const see = (page, value) => page.getByText(value, {exact: true}).first().waitFor();
+const fits = async page => assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth && document.querySelector('#view').scrollWidth <= innerWidth), 'есть горизонтальная прокрутка');
+const number = async (page, value) => { await page.getByLabel('Ответ').fill(value); await button(page, 'Ответить').click(); };
+const close = pages => Promise.all(pages.map(async page => { assert.deepEqual(page.errors, []); await page.context().close(); }));
+
+if (!part || part === 'play') {
+  for (const size of [{width: 360, height: 640}, {width: 390, height: 844}]) {
+    test(`телефон ${size.width}: вход, ответ, обрыв, возвращение`, async () => {
+      const panel = await host(), code = await launch(panel, [Q.num, Q.one], 'Телефон ' + size.width);
+      const anna = await phone(code, 'Аня', size), lev = await phone(code, null, size);
+      await button(lev, 'Войти').click();
+      await see(lev, 'Введите имя');
+      await lev.getByLabel('Ваше имя').fill('аня ');
+      await button(lev, 'Войти').click();
+      await see(lev, 'Имя занято. Подойдёт, например, «аня К.»');
+      await fits(lev);
+      await lev.getByLabel('Ваше имя').fill('Лев');
+      await lev.keyboard.press('Enter');
+      await see(lev, 'Ждём начала');
+      await see(anna, 'Вошли 2');
+      await button(panel, 'Начать').click();
+      await see(anna, '1 из 2');
+      await anna.getByLabel('Ответ').waitFor();
+      await shot(anna, `phone-number-${size.width}`);
+      await number(anna, 'двенадцать');
+      await see(anna, 'Введите число, например 12,5 или 1/2');
+      // Набранное не сбивается, пока идёт таймер
+      await anna.getByLabel('Ответ').fill('');
+      await anna.getByLabel('Ответ').pressSequentially('12,5', {delay: 150});
+      assert.equal(await anna.getByLabel('Ответ').inputValue(), '12,5');
+      // Обрыв: телефон повторяет отправку сам
+      await anna.context().setOffline(true);
+      await button(anna, 'Ответить').click();
+      await see(anna, 'Нет связи. Отправляем ещё раз…');
+      await fits(anna);
+      await anna.context().setOffline(false);
+      await see(anna, 'Ответ принят');
+      // Возвращение после перезагрузки: тот же вопрос
+      await lev.reload();
+      await number(lev, '1/2');
+      await see(lev, 'Неверно');
+      await see(lev, '12,5');
+      await see(anna, 'Верный ответ только у вас');
+      await shot(anna, `phone-right-${size.width}`);
+      await button(panel, 'Дальше').click();
+      await see(anna, '1-е место');
+      await see(lev, 'Впереди Аня, 1 000 очков');
+      await button(panel, 'Дальше').click();
+      await button(anna, 'В 9').waitFor();
+      await shot(anna, `phone-options-${size.width}`);
+      await fits(anna);
+      // Вторая вкладка вытесняет первую
+      const second = await anna.context().newPage();
+      await second.goto(anna.url());
+      await see(anna, 'Игра открыта в другой вкладке');
+      await button(second, 'В 9').click();
+      await see(second, 'Ответ принят');
+      await lev.context().setOffline(true);
+      await see(lev, 'Нет связи. Проверьте интернет.');
+      await lev.context().setOffline(false);
+      await button(panel, 'Участники').click();
+      await panel.getByRole('button', {name: 'Удалить: Лев'}).click();
+      await button(panel, 'Удалить').last().click();
+      await see(lev, 'Вас удалили из игры');
+      await see(second, 'Верно');
+      await close([panel, anna, lev]);
+    });
+  }
+}
+
+if (!part || part === 'game') {
+  test('игра втроём: пять вопросов от сбора до пьедестала', async () => {
+    const panel = await host(), code = await launch(panel, [Q.tf, Q.one, Q.num, Q.near, Q.poll], 'Счёт с ловушками');
+    const popup = panel.context().waitForEvent('page');
+    await panel.getByRole('link', {name: 'Общий экран'}).click();
+    const screen = await popup;
+    screen.errors = [];
+    screen.on('pageerror', e => screen.errors.push(String(e)));
+    await screen.setViewportSize({width: 1280, height: 720});
+    await see(screen, `game.localhost:${port}/${code}`);
+    const [anna, lev, mari] = await Promise.all(['Аня', 'Лев', 'Мариам'].map(name => phone(code, name)));
+    await see(screen, 'Мариам');
+    await panel.getByText('3 из 30').waitFor();
+    await shot(screen, 'game-lobby-screen'); await shot(panel, 'game-lobby-host'); await shot(anna, 'game-lobby-phone');
+    const row = name => panel.locator('.pl li').filter({hasText: name});
+
+    // Вопрос появляется у всех одновременно
+    await button(panel, 'Начать').click();
+    const shown = await Promise.all([anna, lev, mari, screen].map(page => page.waitForFunction(() =>
+      document.querySelector('[data-left]') && window.QuizClock.now(), null, {polling: 20}).then(h => h.jsonValue())));
+    assert.ok(Math.max(...shown) - Math.min(...shown) < 300, 'разброс ' + (Math.max(...shown) - Math.min(...shown)));
+    await shot(screen, 'game-tf-screen');
+    await button(mari, 'Неверно').click();
+    await row('Мариам').getByLabel('верно', {exact: true}).waitFor();
+    await button(anna, 'Верно').click();
+    await row('Аня').getByLabel('неверно', {exact: true}).waitFor();
+    await shot(panel, 'game-tf-host');
+    assert.equal(await screen.getByText('Пояснение').count(), 0);
+    await button(lev, 'Верно').click();
+    await see(mari, 'Верный ответ только у вас');
+    await see(anna, 'Неверно');
+    await see(screen, 'Неверно');
+    await see(panel, 'Верно 1 из 3');
+    await button(panel, 'Дальше').click();
+    await see(anna, 'Впереди Мариам, 1 000 очков');
+    await see(screen, 'Мариам');
+
+    await button(panel, 'Дальше').click();
+    await button(anna, 'В 9').click();
+    await see(anna, 'Ответ принят');
+    await button(lev, 'В 9').click();
+    await see(lev, 'Ответ принят');
+    await button(mari, 'А 3').click();
+    await see(anna, '1-е место по скорости');
+    await see(lev, '2-е место по скорости');
+    await screen.waitForTimeout(700);
+    await shot(screen, 'game-review-screen'); await shot(panel, 'game-review-host'); await shot(lev, 'game-review-phone');
+    await button(panel, 'Дальше').click();
+    await see(lev, '1-е место');
+    await shot(screen, 'game-table-screen'); await shot(panel, 'game-table-host');
+
+    await button(panel, 'Дальше').click();
+    await number(anna, '12.5');
+    await button(panel, 'Закрыть приём').click();
+    await see(lev, 'Время вышло');
+    await see(screen, 'Верно 1 из 3');
+    await button(panel, 'Дальше').click();
+
+    await button(panel, 'Дальше').click();
+    await number(anna, '600000');
+    await number(lev, '604800');
+    await number(mari, '5');
+    await see(anna, '+800');
+    await see(lev, '+1000');
+    await see(screen, '604 800');
+    await button(panel, 'Дальше').click();
+
+    await button(panel, 'Дальше').click();
+    await see(anna, 'Без очков');
+    await button(anna, 'А Проценты').click();
+    await button(lev, 'Б Площади').click();
+    await button(mari, 'Б Площади').click();
+    await see(panel, 'Опрос');
+    await button(panel, 'Дальше').click();
+    await see(panel, 'Итоги');
+    await see(anna, 'Верно 2 из 3');
+    await see(anna, '1-е место');
+    await screen.locator('.pod').getByText('Аня').waitFor();
+    await shot(screen, 'game-podium'); await shot(anna, 'game-summary-phone'); await shot(panel, 'game-results-host');
+    for (const page of [anna, lev, mari]) await fits(page);
+    await close([screen, anna, lev, mari]);
+    assert.deepEqual(panel.errors, []);
+  });
+
+  test('прикидка, ошибка, контрпример и подсказки тоже играются', async () => {
+    const panel = await host(), code = await launch(panel, [Q.est, Q.err, Q.ctr, {...Q.hint, seconds: 20}], 'Редкие типы');
+    const [anna, lev] = await Promise.all(['Аня', 'Лев'].map(name => phone(code, name, {width: 360, height: 640})));
+    await button(panel, 'Начать').click();
+    const mark = anna.getByRole('slider', {name: 'Отметка'}), area = await (await mark.waitFor(), mark.boundingBox());
+    assert.ok(await button(anna, 'Ответить').isDisabled());
+    await anna.mouse.move(area.x + area.width / 2, area.y + area.height - 20);
+    await anna.mouse.down();
+    await anna.mouse.move(area.x + area.width / 2, area.y + area.height * .6, {steps: 8});
+    await anna.mouse.up();
+    await button(anna, 'Ответить').click();
+    await lev.getByRole('slider').focus();
+    for (let i = 0; i < 37; i++) await lev.keyboard.press('ArrowUp');
+    await button(lev, 'Ответить').click();
+    await see(lev, '+980');
+    await button(panel, 'Дальше').click(); await see(panel, 'Следующий вопрос'); await button(panel, 'Дальше').click();
+    await button(anna, '3 a+b=ba+b=ba+b=b').or(anna.locator('[data-answer="2"]')).first().click();
+    await lev.locator('[data-answer="0"]').click();
+    await see(anna, 'Верно');
+    await button(panel, 'Дальше').click(); await see(panel, 'Следующий вопрос'); await button(panel, 'Дальше').click();
+    await number(anna, '-3');
+    await see(anna, 'Введите натуральное число');
+    await number(anna, '41');
+    await number(lev, '7');
+    await see(anna, 'Верно');
+    await button(panel, 'Дальше').click(); await see(panel, 'Следующий вопрос'); await button(panel, 'Дальше').click();
+    await see(anna, 'Оно двузначное');
+    await anna.getByLabel('Ответ').pressSequentially('3');
+    await see(anna, 'Это точный квадрат');
+    assert.equal(await anna.getByLabel('Ответ').inputValue(), '3');
+    await number(anna, '36');
+    await number(lev, '81');
+    await see(anna, '+900');
+    await close([anna, lev]);
+    assert.deepEqual(panel.errors, []);
+  });
+
+  test('S48: ведущий пропал — телефоны ждут его, потом играют дальше', async () => {
+    const panel = await host(), code = await launch(panel, [Q.tf, Q.num], 'Без ведущего');
+    const [anna, lev] = await Promise.all(['Аня', 'Лев'].map(name => phone(code, name)));
+    await button(panel, 'Начать').click();
+    await button(anna, 'Верно').click();
+    await button(lev, 'Верно').click();
+    await see(anna, 'Неверно');
+    await panel.context().setOffline(true);
+    await panel.locator('#offline').waitFor();
+    await anna.getByText('Ждём ведущего').waitFor({timeout: 45000});
+    await panel.context().setOffline(false);
+    await see(anna, 'Неверно');
+    await button(panel, 'Завершить игру').click();
+    await button(panel, 'Завершить').click();
+    await see(anna, 'Верно 0 из 1');
+    await close([anna, lev]);
   });
 }

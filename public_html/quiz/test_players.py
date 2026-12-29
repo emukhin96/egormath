@@ -131,12 +131,17 @@ class ConnectionTests(GameCase):
         players.leave(self.who, 'old', at(5))
         self.assertTrue(self.fresh().is_online(at(5)))
         players.leave(self.who, 'tab', at(5))
-        self.assertFalse(self.fresh().is_online(at(5)))
+        self.assertTrue(self.fresh().is_online(at(10)))
+        self.assertFalse(self.fresh().is_online(at(11)))
 
-    def test_question_does_not_wait_for_those_who_left(self):
+    def test_question_waits_for_page_reload_only(self):
         for who in self.people[1:]:
             self.reply(who, 1, 4)
         players.leave(self.who, 'tab', at(5))
+        neighbour = Participant.objects.get(pk=self.people[1].pk)
+        players.heartbeat(neighbour, 'tab', at(9))
+        self.assertPhase(P.QUESTION, 1)
+        players.heartbeat(neighbour, 'tab', at(11))
         self.assertPhase(P.REVIEW, 1)
 
     def test_question_does_not_wait_for_silent_phone(self):
