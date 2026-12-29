@@ -9,6 +9,7 @@
     poll: 'Опрос', err: 'Где ошибка', ctr: 'Контрпример', hint: 'Подсказки'};
   const SECONDS = {tf: 15, one: 20, poll: 20, num: 45, word: 30, list: 30, near: 40, est: 30, err: 60, ctr: 60, hint: 40, mask: 60};
   const PARTS = {glass: 4, line: 10};
+  const MAX_OPTIONS = 8; // quiz/kinds.py
   const filled = list => list.filter(s => s.trim());
   const padded = (list, n) => [...list, ...Array(n).fill('')].slice(0, Math.max(n, list.length));
 
@@ -92,7 +93,7 @@
     const q = {kind: d.kind, text: d.text.trim() ? d.text : 'Текст вопроса', seconds: d.seconds || 0, image: d.image};
     const atLeastTwo = (list, sample) => padded(filled(list), 2).map((s, i) => s || `${sample} ${i + 1}`);
     if (d.kind === 'tf') q.options = ['Верно', 'Неверно'];
-    if (d.kind === 'one' || d.kind === 'poll') q.options = atLeastTwo(d.options, 'Вариант').slice(0, 4);
+    if (d.kind === 'one' || d.kind === 'poll') q.options = atLeastTwo(d.options, 'Вариант').slice(0, MAX_OPTIONS);
     if (d.kind === 'err') q.options = atLeastTwo(d.steps, 'Строка').slice(0, 6);
     if (hasMask(d) || d.kind === 'word' || d.kind === 'list') Object.assign(q, {fields: d.shown?.fields || '', blank: hasMask(d) && d.shown?.blank || ''});
     if (d.kind === 'hint') Object.assign(q, {hints: atLeastTwo(d.hints, 'Подсказка').slice(0, 5), price: d.double ? 800 : 400});
@@ -108,5 +109,5 @@
     return [d.text, ...own, d.explanation].flatMap(T.badFormulas);
   }
 
-  return {KINDS, CAN_MASK, hasMask, plainMask, maskText, blank, open, payload, setKind, setView, preview, badFormulas};
+  return {MAX_OPTIONS, KINDS, CAN_MASK, hasMask, plainMask, maskText, blank, open, payload, setKind, setView, preview, badFormulas};
 });

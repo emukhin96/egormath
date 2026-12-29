@@ -155,7 +155,7 @@ class KindsWithMaskTests(SimpleTestCase):
         self.assertFalse(self.right(q, {'a_s1': 'острый'}))
         self.assertIn('<select', kinds.public(q, 1)['fields'])
         for bad in ({'options': ['a']}, {'answer': None}, {'options': ['a', 'a']}, {'options': ['$x$', 'b']}, {'options': ['*a', 'b']},
-                    {'options': ['a|b', 'c']}, {'options': list('abcdefg')}):
+                    {'options': ['a|b', 'c']}, {'options': list('abcdefghi')}):
             with self.subTest(bad):
                 self.assertTrue(kinds.errors(sample('list', **bad)))
         self.assertTrue(masks.problems('{{choice: $x$|*y}}'))

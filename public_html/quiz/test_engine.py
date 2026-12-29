@@ -367,3 +367,114 @@ class TouchTests(GameCase):
         with self.captureOnCommitCallbacks(execute=True):
             self.do('start', 2)
         self.assertEqual(before, self.stamps())
+
+
+class NextQuestionTests(GameCase):
+    """Время и пропуск следующего вопроса: S163–S176."""
+
+    STATES = ('S166', 'S171', 'S176')
+
+    def time(self, seconds, now=5):
+        self.game.refresh_from_db()
+        engine.set_time(self.game.pk, seconds, self.game.phase, self.game.round_no, at(now))
+
+    def seconds(self, no):
+        return self.round(no).snapshot['seconds']
+
+    def test_s163_s165_time_changes_only_this_game(self):
+        self.start(begin=False)
+        self.time(90, 0)
+        self.do('start', 1)
+        self.assertEqual((self.round(1).closes_at - self.round(1).opens_at).total_seconds(), 90)
+        self.do('close', 4)
+        self.do('next', 5)
+        self.time(5, 6)
+        self.assertEqual(self.seconds(2), 5)
+        self.assertNotIn(90, self.quiz_set.questions.values_list('seconds', flat=True))
+
+    def test_s164_s169_after_poll(self):
+        self.start(sample('poll'), sample('num'), sample('one'))
+        self.do('close', 4)
+        self.time(120)
+        self.assertEqual(self.seconds(2), 120)
+        self.do('skip', 6)
+        self.assertPhase(P.TABLE, 2)
+        self.do('next', 7)
+        self.assertPhase(P.QUESTION, 3)
+
+    def test_bad_time(self):
+        self.start(begin=False)
+        for wrong in (4, 301, '20', None, True, 20.5):
+            with self.subTest(wrong), self.assertRaises(ValueError):
+                self.time(wrong)
+
+    def test_time_and_skip_do_nothing_elsewhere(self):
+        self.start()
+        self.time(200)
+        self.assertNotIn(200, (self.seconds(1), self.seconds(2)))
+        self.do('close', 6)
+        self.time(200, 7)
+        self.do('skip', 8)
+        self.assertPhase(P.REVIEW, 1)
+        self.do('finish', 9)
+        self.do('skip', 10)
+        self.time(200, 11)
+        self.assertPhase(P.FINISHED, 1)
+
+    def test_repeat_of_old_command_does_not_skip_twice(self):
+        self.start(sample('one'), sample('num'), sample('tf'), begin=False)
+        self.do('skip', 1)
+        self.do('skip', 2, P.LOBBY, 0)
+        engine.set_time(self.game.pk, 200, P.LOBBY, 0, at(3))
+        self.assertPhase(P.LOBBY, 1)
+        self.assertNotEqual(self.seconds(2), 200)
+
+    def test_s167_s172_skip_in_lobby(self):
+        self.start(begin=False)
+        self.do('skip', 1)
+        self.assertPhase(P.LOBBY, 1)
+        self.do('skip', 2)
+        self.assertPhase(P.LOBBY, 1)
+        self.do('start', 3)
+        self.assertPhase(P.QUESTION, 2)
+
+    def test_s168_skip_open_question(self):
+        self.start()
+        self.reply(self.people[0], 1, 4)
+        self.do('skip', 5)
+        self.assertPhase(P.TABLE, 1)
+        self.assertFalse(Answer.objects.exists())
+        self.assertTrue(self.round(1).skipped)
+        self.people[0].refresh_from_db()
+        self.assertEqual((self.people[0].score, self.people[0].streak), (0, 0))
+
+    def test_s170_s175_skip_in_table_up_to_the_end(self):
+        self.start(sample('one'), sample('num'), sample('tf'))
+        self.do('close', 4)
+        self.do('next', 5)
+        self.do('skip', 6)
+        self.assertPhase(P.TABLE, 2)
+        self.do('skip', 7)
+        self.assertPhase(P.FINISHED, 3)
+
+    def test_s173_skip_last_open_question(self):
+        self.start(sample('one'))
+        self.do('skip', 4)
+        self.assertPhase(P.FINISHED, 1)
+
+    def test_s174_skip_last_after_poll(self):
+        self.start(sample('poll'), sample('one'))
+        self.do('close', 4)
+        self.do('skip', 5)
+        self.assertPhase(P.FINISHED, 2)
+
+    def test_skipped_question_is_not_in_results(self):
+        from . import payload
+        self.start()
+        self.do('skip', 4)
+        self.do('next', 5)
+        self.do('close', 9)
+        game = self.do('next', 10)
+        summary = payload.player(game, self.people[0], at(11))['summary']
+        self.assertEqual((summary['total'], summary['voided']), (1, None))
+        self.assertEqual(len(payload.host(game, at(11))['shares']), 1)

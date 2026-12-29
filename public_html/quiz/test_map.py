@@ -12,8 +12,8 @@ from django.conf import settings
 from django.test import SimpleTestCase
 
 ROOT = Path(settings.SITE_ROOT)
-DONE = (*range(1, 61), *range(64, 71), *range(73, 78), *range(86, 109), *range(111, 118), 119, 121, 123, 128, 129, *range(130, 139))
-PENDING = {f'S{n}' for n in range(1, 139)} - {f'S{n}' for n in DONE}
+DONE = (*range(1, 61), *range(64, 71), *range(73, 78), *range(86, 109), *range(111, 118), 119, 121, 123, 128, 129, *range(130, 177))
+PENDING = {f'S{n}' for n in range(1, 177)} - {f'S{n}' for n in DONE}
 
 
 def map_states():
@@ -42,7 +42,7 @@ def tested_states():
 class StateMapTests(SimpleTestCase):
     def test_every_state_has_a_test(self):
         states, tested = map_states(), tested_states()
-        self.assertEqual(len(states), 138)
+        self.assertEqual(len(states), 176)
         self.assertEqual(tested - states, set(), 'в карте нет таких строк')
         self.assertEqual(states - tested - PENDING, set(), 'строки без теста')
         self.assertEqual(PENDING & tested, set(), 'тест уже есть, уберите из PENDING')

@@ -33,6 +33,7 @@ urlpatterns = [
     path('g/<str:code>/state/', views_play.play_state, name='play_state'),
     path('g/<str:code>/join/', views_play.join, name='join'),
     path('g/<str:code>/answer/', views_play.answer, name='answer'),
+    path('g/<str:code>/signal/', views_play.signal, name='signal'),
     path('g/<str:code>/beat/', views_play.beat, name='beat'),
     path('g/<str:code>/leave/', views_play.leave, name='leave'),
     # На проде файлы-версии отдаёт Caddy, сюда запрос приходит только от runserver

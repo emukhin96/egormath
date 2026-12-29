@@ -40,6 +40,8 @@ TRUE_FALSE = ['Верно', 'Неверно']
 
 MAX_TEXT = 1000
 MAX_OPTION = 200
+# Столько букв и цветов есть у вариантов (static/js/quiz/draw.js, LETTERS)
+MAX_OPTIONS = 8
 NEED_NUMBER = 'Введите число, например 12,5 или 1/2'
 
 
@@ -155,7 +157,7 @@ def _check_items(items, few, limit, many, blank, long):
 
 
 def _check_options(data):
-    return _check_items(_items(data, 'options'), 'Нужны хотя бы два варианта', 4, 'Не больше 4 вариантов',
+    return _check_items(_items(data, 'options'), 'Нужны хотя бы два варианта', MAX_OPTIONS, f'Не больше {MAX_OPTIONS} вариантов',
                         'Заполните пустые варианты', f'Вариант длиннее {MAX_OPTION} знаков')
 
 
@@ -228,7 +230,7 @@ def _check_word(data):
 
 def _check_list(data):
     items = _items(data, 'options')
-    found = (_check_items(items, 'Нужны хотя бы два варианта', 6, 'Не больше 6 вариантов',
+    found = (_check_items(items, 'Нужны хотя бы два варианта', MAX_OPTIONS, f'Не больше {MAX_OPTIONS} вариантов',
                           'Заполните пустые варианты', f'Вариант длиннее {MAX_OPTION} знаков')
              + _check_choice(data, len(items), 'Отметьте верный вариант'))
     if any(re.search(r'[{}$\\|]|^\s*\*', item) for item in items):

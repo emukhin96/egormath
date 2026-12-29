@@ -5,7 +5,7 @@
   else root.QuizDraw = make(root.QuizText);
 })(typeof window === 'undefined' ? this : window, function (T) {
   'use strict';
-  const tx = T.render, LETTERS = 'АБВГ';
+  const tx = T.render, LETTERS = 'АБВГДЕЖЗ';
   const line = (d, width, more = '') => `<path d="${d}" stroke="var(--ink)" stroke-width="${width}" ${more}/>`;
 
   const liquid = (w, h, y) => y >= h - 7 ? '' : `M5 ${y}H${w - 5}V${Math.max(y, h - 11)}q0 6-6 6H11q-6 0-6-6z`;
@@ -46,7 +46,7 @@
   function options(q, tag = 'div') {
     if (q.kind === 'err') return lines(q, tag);
     const tf = q.kind === 'tf';
-    return `<div class="an mt ${tf ? 'v' : ''}">${q.options.map((o, i) =>
+    return `<div class="an mt ${tf ? 'v' : q.options.length > 4 ? 'many' : ''}">${q.options.map((o, i) =>
       `<${answer(tag, i)} class="a${tf ? (i ? 0 : 2) : i}">${tf ? '' : `<b>${LETTERS[i]}</b>`}<span class="o">${tx(o)}</span></${tag}>`).join('')}</div>`;
   }
   const hints = q => `<div class="cl"><ol>${q.hints.map(h => `<li><span>${tx(h)}</span></li>`).join('')}</ol>`
@@ -70,7 +70,7 @@
 
   /* Вопрос на общем экране: [классы, разметка] */
   function screen(q, at) {
-    if (q.image || q.kind === 'err' || q.kind === 'hint') {
+    if (q.image || q.kind === 'err' || q.kind === 'hint' || q.options?.length > 4) {
       const top = `<div class="row top-row"><div>${count(at)}<p class="mid">${tx(q.text)}</p></div>${clock(q)}</div>`;
       return ['lv' + (q.image ? ' wh' : ''), top + (q.image ? beside(q, extra(q)) : extra(q))];
     }

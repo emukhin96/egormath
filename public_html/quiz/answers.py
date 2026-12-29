@@ -5,12 +5,12 @@ import json
 from django.core.cache import caches
 from django.db import transaction
 
-from . import engine, kinds
+from . import engine, kinds, watch
 from .models import Answer, Game, Participant
 
 
 def submit(participant, round_no, raw, now):
-    """``accepted``, ``late``, ``early`` или код ``kinds.AnswerError``.
+    """``accepted``, ``late``, ``early``, ``locked`` или код ``kinds.AnswerError``.
 
     ``now`` — время получения запроса. Засчитан первый ответ: повтор
     подтверждается, но ничего не меняет, даже если приём уже закрыт.
@@ -33,10 +33,14 @@ def submit(participant, round_no, raw, now):
             return 'late'
         if now < rnd.opens_at:
             return 'early'
+        current = game.participants.filter(pk=participant.pk, status=Participant.Status.JOINED).first()
+        if current is None:
+            return 'late'
+        # Экран блокировки можно убрать из страницы вручную, ответ всё равно не примем
+        if watch.is_locked(game, current):
+            return 'locked'
         if problem:
             return problem
-        if not game.participants.filter(pk=participant.pk, status=Participant.Status.JOINED).exists():
-            return 'late'
         Answer.objects.create(round=rnd, participant=participant, value=value, received_at=now,
                               elapsed_ms=engine.elapsed_ms(rnd, now), correct=correct)
         if not engine.close_if_all_in(game, now):

@@ -243,3 +243,56 @@ test('ответы словами', () => {
   assert.equal(V.right({kind: 'near'}, {answer: 604800, written: '604800'}), '604 800');
   assert.equal(V.points(1021), '1 021 очко');
 });
+
+const {swapNumbers} = require(path.join(__dirname, '../public_html/static/js/number_swap.js'));
+
+test('подмена: одинаковые числа одинаково, степени и точки остаются', () => {
+  const out = swapNumbers('Из $17$ и 17 вычли $x^2$, A1 и 0,25');
+  const [, a, b, c] = out.match(/^Из \$(\d+)\$ и (\d+) вычли \$x\^2\$, A1 и (0,\d+)$/);
+  assert.notEqual(a, '17');
+  assert.equal(a, b);
+  assert.notEqual(c, '0,25');
+});
+
+const guard = () => {
+  const {absence} = js('guard.js')({}), told = [], page = {active: 1, hidden: false, blurred: false, t: 0};
+  const check = absence({active: () => page.active, hidden: () => page.hidden, blurred: () => page.blurred, onLeave: no => told.push(no), now: () => page.t});
+  return {told, page, at(t, more = {}) { Object.assign(page, more, {t}); return check(); }};
+};
+
+test('S147 S148: уход короче секунды не считается, дольше — один раз', () => {
+  const g = guard();
+  g.at(0); g.at(100, {hidden: true}); g.at(1000); g.at(1050, {hidden: false});
+  assert.deepEqual(g.told, []);
+  g.at(2000, {hidden: true}); g.at(2900);
+  assert.deepEqual(g.told, []);
+  g.at(3000); g.at(4500); g.at(9000);
+  assert.deepEqual(g.told, [1]);
+  g.at(9100, {hidden: false}); g.at(9200, {blurred: true}); g.at(10300);
+  assert.deepEqual(g.told, [1, 1]);
+});
+
+test('телефон заснул и не проверял: уход виден по возвращении', () => {
+  const g = guard();
+  g.at(0); g.at(100, {hidden: true});
+  // Вернулись: сначала проверка, потом снова на странице
+  g.at(30000, {hidden: false});
+  assert.deepEqual(g.told, [1]);
+});
+
+test('скрытая до вопроса страница — не уход, соседнее окно — уход с открытия вопроса', () => {
+  const g = guard();
+  g.at(0, {active: 0, hidden: true}); g.at(5000, {active: 1}); g.at(9000); g.at(9100, {hidden: false}); g.at(12000);
+  assert.deepEqual(g.told, []);
+  const other = guard();
+  other.at(0, {active: 0, blurred: true}); other.at(60000, {active: 2}); other.at(60900);
+  assert.deepEqual(other.told, []);
+  other.at(61000);
+  assert.deepEqual(other.told, [2]);
+});
+
+test('S155: после ответа уходить можно', () => {
+  const g = guard();
+  g.at(0); g.at(100, {hidden: true}); g.at(500, {active: 0}); g.at(5000);
+  assert.deepEqual(g.told, []);
+});

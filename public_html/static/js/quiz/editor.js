@@ -48,11 +48,14 @@
     `<label>${label}<input class="in" data-f="number" inputmode="decimal" maxlength="60" autocomplete="off" placeholder="${place}" value="${esc(d.number)}"></label>`;
   const pressed = (name, items, value) => `<div class="seg">${Object.entries(items).map(([k, label]) =>
     `<button class="btn" data-set="${name}" data-value="${k}" aria-pressed="${k === String(value)}">${label}</button>`).join('')}</div>`;
+  /* Лишние строки можно не заполнять: на экраны попадают только заполненные */
+  const variants = (d, field, ...more) => rows(d, field, 'Вариант', ...more) + (d[field].length < Draft.MAX_OPTIONS
+    ? `<div><button class="btn o" data-do="add-option" data-list="${field}">Добавить вариант</button></div>` : '');
   function rows(d, field, label, mark, answer, letters) {
     return `<div class="rows" role="group" aria-label="${label}">${d[field].map((text, i) => {
       const name = letters ? D.LETTERS[i] ?? i + 1 : i + 1;
-      return `<div class="op ${mark ? '' : 'nm'}"><b class="${letters ? 'a' + i % 4 : 'ink'}">${name}</b>
-        <input class="in" data-f="${field}" data-i="${i}" data-tex maxlength="200" autocomplete="off" aria-label="${label} ${name}" value="${esc(text)}">
+      return `<div class="op ${mark ? '' : 'nm'}"><b class="${letters ? 'a' + i : 'ink'}">${name}</b>
+        <input class="in" data-f="${field}" data-i="${i}" data-tex maxlength="200" autocomplete="off" aria-label="${label} ${name}" ${label === 'Вариант' && i > 1 ? 'placeholder="Необязательно"' : ''} value="${esc(text)}">
         ${mark ? `<label><input type="radio" name="answer" data-pick="${answer}" value="${i}" ${d[answer] === i ? 'checked' : ''}>${mark}</label>` : ''}</div>`;
     }).join('')}</div>`;
   }
@@ -71,12 +74,12 @@
     mask: d => `<div><label>Верный ответ<input class="in" data-f="answer" data-tex maxlength="300" autocomplete="off" placeholder="$x=2$" value="${esc(d.answer)}"></label>
         <button class="btn o" data-do="draft-mask">Создать маску</button></div>${maskArea(d)}`,
     tf: d => `<div><p class="lab">Верный ответ</p>${pressed('truth', {0: 'Верно', 1: 'Неверно'}, d.truth)}</div>`,
-    one: d => rows(d, 'options', 'Вариант', 'верный', 'choice', true),
-    poll: d => rows(d, 'options', 'Вариант', '', '', true),
+    one: d => variants(d, 'options', 'верный', 'choice', true),
+    poll: d => variants(d, 'options', '', '', true),
     num: d => orMask(d, number(d, 'Верный ответ', '12,5 или 1/2')),
     word: d => orMask(d, `<label>Верный ответ<input class="in" data-f="word" maxlength="200" autocomplete="off" placeholder="Пифагор" value="${esc(d.word)}"></label>
       <p class="s">Другие верные записи добавьте через |</p>`),
-    list: d => orMask(d, rows(d, 'items', 'Вариант', 'верный', 'item')),
+    list: d => orMask(d, variants(d, 'items', 'верный', 'item')),
     near: d => number(d, 'Верный ответ', '604 800'),
     err: d => rows(d, 'steps', 'Строка', 'ошибка', 'wrong'),
     hint: d => rows(d, 'hints', 'Подсказка') + orMask(d, number(d, 'Верный ответ', '36')),
@@ -98,7 +101,6 @@
     $('#preview').hidden = !d;
     $('#trial').textContent = '';
     if (!d) { $('#form').innerHTML = ''; return; }
-    const seconds = [...new Set([...SECONDS, d.seconds])].filter(Boolean).sort((a, b) => a - b);
     $('#form').innerHTML = `<div class="row"><h2 class="mid">${S.cur + 1} из ${S.drafts.length}</h2><div class="btns">
         <button class="lk" data-do="up" ${S.cur ? '' : 'disabled'}>Выше</button>
         <button class="lk" data-do="down" ${S.cur < S.drafts.length - 1 ? '' : 'disabled'}>Ниже</button>
@@ -110,10 +112,10 @@
       <div id="picture-note"></div>
       <div class="formula" id="formula" hidden></div>
       ${BODY[d.kind](d)}
-      <label>Пояснение после ответа<textarea class="in low" data-f="explanation" data-tex maxlength="1000">${esc(d.explanation)}</textarea></label>
+      <label>Решение<span class="s"> участники увидят его на разборе</span><textarea class="in low" data-f="explanation" data-tex maxlength="1000">${esc(d.explanation)}</textarea></label>
       <p class="err" id="bad" role="alert"></p>
-      <div class="row wrap"><label class="time">Время<select class="in" data-f="seconds">${seconds.map(s =>
-        `<option value="${s}" ${s === d.seconds ? 'selected' : ''}>${s} с</option>`).join('')}</select></label>
+      <div class="row wrap"><label class="time">Время<input class="in" type="number" min="5" max="300" step="1" list="times" data-f="seconds" value="${d.seconds || ''}">с</label>
+        <datalist id="times">${SECONDS.map(s => `<option value="${s}">`).join('')}</datalist>
         ${d.kind === 'poll' ? '' : `<label class="check"><input type="checkbox" data-f="double" ${d.double ? 'checked' : ''}>Удвоить очки</label>`}</div>`;
     paintPicture();
     if (d.kind === 'ctr') askCondition(0);
@@ -183,7 +185,7 @@
     const value = e.target.value;
     if (e.target.dataset.i) d[f][+e.target.dataset.i] = value;
     else if (f === 'double') d.double = e.target.checked;
-    else if (f === 'seconds') { d.seconds = +value; d.timed = true; }
+    else if (f === 'seconds') { d.seconds = Math.trunc(+value); d.timed = true; }
     else if (f === 'parts') d.parts = value ? Math.trunc(+value) : null;
     else d[f] = value;
     if (f === 'condition') askCondition(400);
@@ -497,6 +499,7 @@
     save, 'draft-mask': draftMask, 'add-mask': addMask, 'drop-mask': dropMask, 'old-mask'() { putMask(cur().before); }, formula: openFormula, insert: insertFormula, 'no-image': dropImage,
     cancel() { const {target} = cut; closeFormula(); target.focus(); },
     add() { S.drafts.push(Draft.blank('one')); S.cur = S.drafts.length - 1; S.removed = null; edited(); $('#form [data-f=text]').focus(); },
+    'add-option'({dataset: {list}}) { cur()[list].push(''); paint(); $(`#form [data-f=${list}][data-i="${cur()[list].length - 1}"]`).focus(); },
     up() { move(-1); },
     down() { move(1); },
     remove() {

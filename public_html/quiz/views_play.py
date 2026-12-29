@@ -17,7 +17,7 @@ from django.views.decorators.http import require_GET, require_POST
 
 from livefile import files as livefiles
 
-from . import answers, engine, kinds, payload, players
+from . import answers, engine, kinds, payload, players, watch
 from .models import Game, Participant
 
 COOKIE = 'quiz-player'
@@ -55,7 +55,8 @@ def play(request, code):
         return render(request, 'quiz/no_game.html', status=404)
     return render(request, 'quiz/play.html', {'game': game, 'has_masks': any(
         kinds.mask_text(r.snapshot) for r in game.rounds.all()), 'config': {
-        'code': game.code, 'live': livefiles.url('quiz', game.pk), 'base': f'/g/{game.code}/'}})
+        'code': game.code, 'live': livefiles.url('quiz', game.pk), 'base': f'/g/{game.code}/',
+        'lock': game.lock_on_leave, 'swap': game.swap_numbers}})
 
 
 @never_cache
@@ -99,6 +100,23 @@ def answer(request, code):
     if participant.tab != data.get('tab'):
         return JsonResponse({'result': 'replaced'})
     return JsonResponse({'result': answers.submit(participant, data.get('round_no'), data.get('value'), now)})
+
+
+@csrf_exempt
+@require_POST
+def signal(request, code):
+    """Телефон заметил копирование или уход со страницы (S145–S162)."""
+    now = timezone.now()
+    game = engine.tick(_game_id(code), now)
+    participant = _device(request, game)
+    data = _body(request)
+    # Прежняя вкладка скрыта, потому что игру открыли в новой: это не уход
+    if participant is None or participant.tab != data.get('tab'):
+        return JsonResponse({'locked': False})
+    try:
+        return JsonResponse({'locked': watch.record(participant, data, now)})
+    except ValueError:
+        return JsonResponse({'error': 'неизвестный сигнал'}, status=400)
 
 
 @csrf_exempt

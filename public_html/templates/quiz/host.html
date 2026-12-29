@@ -15,8 +15,13 @@
     <button class="btn o" data-do="no">Оставить</button>
   </div>
 </dialog>
+<dialog class="card" id="person">
+  <form id="rename"><label>Имя<input class="in" id="new-name" maxlength="20" autocomplete="off"></label><p class="err" role="alert"></p></form>
+  <div class="btns"><button class="btn" form="rename">Переименовать</button><button class="btn x" data-do="drop-person">Удалить из игры</button><button class="btn o" data-do="shut-person">Закрыть</button></div>
+  <div id="signals"></div>
+</dialog>
 <dialog class="card" id="people"><div></div><button class="btn o" data-do="shut">Закрыть</button></dialog>
-<form id="post" method="post" hidden>{% csrf_token %}<input name="scoring" value="{{ game.scoring }}"></form>
+<form id="post" method="post" hidden>{% csrf_token %}<input name="scoring" value="{{ game.scoring }}">{% if game.lock_on_leave %}<input name="lock_on_leave" value="on">{% endif %}{% if game.swap_numbers %}<input name="swap_numbers" value="on">{% endif %}</form>
 {% endblock %}
 {% block scripts %}
 {{ config|json_script:'config' }}

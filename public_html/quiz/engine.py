@@ -30,7 +30,8 @@ CODE_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'
 CODE_LENGTH = 4
 SCREENS = ('quiz', 'quiz-screen', 'quiz-host')
 ENDED = (P.FINISHED, P.CANCELLED)
-COMMANDS = ('start', 'next', 'close', 'finish', 'cancel', 'open_entry', 'close_entry')
+COMMANDS = ('start', 'next', 'close', 'finish', 'cancel', 'open_entry', 'close_entry', 'skip')
+MIN_SECONDS, MAX_SECONDS = 5, 300
 
 
 class NotReady(ValueError):
@@ -39,13 +40,14 @@ class NotReady(ValueError):
 
 # --- Запуск ---
 
-def create_game(quiz_set, invite, mode):
+def create_game(quiz_set, invite, mode, **watch):
+    """``watch`` — настройки контроля: ``lock_on_leave``, ``swap_numbers``."""
     with transaction.atomic():
         quiz_set = QuizSet.objects.select_for_update().get(pk=quiz_set.pk)
         if not quiz_set.is_ready:
             raise NotReady
         game = _new_game(host=quiz_set.owner, source=quiz_set, title=quiz_set.title, invite=invite, scoring=mode,
-                         screen_token=secrets.token_urlsafe(16))
+                         screen_token=secrets.token_urlsafe(16), **watch)
         Round.objects.bulk_create(
             Round(game=game, no=no, snapshot=sets.as_dict(question), image_id=question.image_id)
             for no, question in enumerate(quiz_set.questions.all(), 1))
@@ -210,6 +212,47 @@ def command(game_id, name, seen_phase, seen_round, now=None):
     return game
 
 
+def upcoming(game):
+    """Вопрос, который откроет следующая команда ведущего: до его открытия
+    ведущий меняет время и может его пропустить (S163–S176)."""
+    if game.phase in (P.LOBBY, P.TABLE) or game.phase == P.REVIEW and current_round(game).snapshot['kind'] == Kind.POLL:
+        return Round.objects.filter(game=game, no=game.round_no + 1).select_related('image').first()
+    return None
+
+
+def set_time(game_id, seconds, seen_phase, seen_round, now=None):
+    """Другое время следующего вопроса. Набор не меняется, только раунд."""
+    if type(seconds) is not int or not MIN_SECONDS <= seconds <= MAX_SECONDS:
+        raise ValueError('время')
+    now = now or timezone.now()
+    with transaction.atomic():
+        game = lock(game_id)
+        _catch_up(game, now)
+        rnd = upcoming(game)
+        if rnd and (game.phase, game.round_no) == (seen_phase, seen_round):
+            rnd.snapshot['seconds'] = seconds
+            rnd.save(update_fields=['snapshot'])
+            game.command_at = now
+            game.save(update_fields=['command_at'])
+            touch(game, 'quiz-host')
+
+
+def _skip(game, now):
+    rounds = Round.objects.filter(game=game)
+    if game.phase == P.QUESTION:
+        _void_round(game, now)
+    elif upcoming(game) and not (game.phase == P.LOBBY and not rounds.filter(no__gt=game.round_no + 1).exists()):
+        game.round_no += 1
+        rounds.filter(no=game.round_no).update(voided=True, closed_at=now)
+    else:
+        return
+    rounds.filter(no=game.round_no).update(skipped=True)
+    if not rounds.filter(no__gt=game.round_no).exists():
+        _move(game, P.FINISHED, now)
+    else:
+        _move(game, P.LOBBY if game.phase == P.LOBBY else P.TABLE, now)
+
+
 def _run(game, name, now):
     phase = game.phase
     if name in ('open_entry', 'close_entry'):
@@ -234,6 +277,8 @@ def _run(game, name, now):
             _move(game, P.TABLE, now)
     elif name == 'next' and phase == P.TABLE:
         _open_round(game, now)
+    elif name == 'skip':
+        _skip(game, now)
     elif name == 'cancel' and phase == P.LOBBY:
         _move(game, P.CANCELLED, now)
     elif name == 'finish' and phase in (P.QUESTION, P.REVIEW, P.TABLE):

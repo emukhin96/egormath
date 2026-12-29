@@ -1,8 +1,11 @@
 """Что видит каждый экран (explanation.md, «Кто что видит»), и адреса игры."""
 import json
+from datetime import timedelta
+
+from django.utils import timezone
 
 from . import answers, engine, payload, players
-from .models import Game, Participant
+from .models import Game, Participant, Round
 from .samples import SAMPLES, sample
 from .test_engine import GameCase, P, at
 from .test_sets import GAME, QuizCase
@@ -13,6 +16,24 @@ RIGHT = {'tf': 1, 'one': 1, 'num': '12.5', 'near': '604800', 'est': 0.375, 'err'
 SECRETS = {'num': ['12,5', '12.5'], 'near': ['604'], 'est': ['3/8', '0.375'], 'ctr': ['простое(', '40'],
            'word': ['Пифагор', 'пифагор', 'Евклид'], 'list': ['*'], 'mask': ['-2; 1', '1;-2', '{{'],
            'hint': ['квадрат', 'Сумма', 'чётное', '36']}
+
+
+class HostTaskTests(GameCase):
+    def test_host_reads_answer_and_solution_in_advance(self):
+        """Во время вопроса и перед ним; телефон и общий экран решения не получают."""
+        for kind in SAMPLES:
+            self.start(sample('tf'), {**sample(kind), 'explanation': 'Секретное решение'}, names=('Аня', 'Лев'))
+            self.do('close', 4)
+            for name, second in (('next', 5), ('next', 6)):
+                self.do(name, second)
+                now = at(second + 4)
+                host = payload.host(self.game, now)
+                with self.subTest(kind=kind, phase=self.game.phase):
+                    shown = host.get('next') or host
+                    self.assertEqual(shown['question']['kind'], kind)
+                    self.assertEqual(shown['answer']['explanation'], 'Секретное решение')
+                    for state in (payload.player(self.game, self.people[0], now), payload.screen(self.game, now)):
+                        self.assertNotIn('Секретное', json.dumps(state, ensure_ascii=False))
 
 
 class SecretTests(GameCase):
@@ -202,6 +223,29 @@ class GameUrlTests(QuizCase):
         return self.send(f'/host/{self.game.pk}/command/',
                          {'name': name, 'phase': self.game.phase, 'round_no': self.game.round_no, **data})
 
+    def test_watch_settings_and_signals(self):
+        self.assertEqual((self.game.lock_on_leave, self.game.swap_numbers), (False, False))
+        self.post(f'/sets/{self.quiz_set.pk}/launch/', {'lock_on_leave': 'on', 'swap_numbers': 'on'})
+        self.game = Game.objects.latest('pk')
+        self.base = f'/g/{self.game.code}/'
+        self.assertContains(self.phones[0].get(f'/{self.game.code}', HTTP_HOST=GAME), '"lock": true')
+        self.assertContains(self.get(f'/host/{self.game.pk}/'), 'name="lock_on_leave"')
+        for i, name in enumerate(('Аня', 'Лев')):
+            self.phone(i, 'join', name=name)
+        self.command('start')
+        Round.objects.filter(game=self.game, no=1).update(opens_at=timezone.now() - timedelta(seconds=3))
+        leave = {'kind': 'leave', 'key': 'k', 'round_no': 1}
+        # Прежняя вкладка скрыта, потому что открыли новую
+        self.assertEqual(self.phone(0, 'signal', **{**leave, 'tab': 'old'}), {'locked': False})
+        self.assertEqual(self.phone(0, 'signal', **leave), {'locked': True})
+        self.assertIn('error', self.phone(0, 'signal', kind='x'))
+        anna, lev = self.command('open_entry').json()['people']
+        self.assertEqual((anna['locked'], lev['locked']), (True, False))
+        self.assertFalse(self.command('unlock', participant=anna['id']).json()['people'][0]['locked'])
+        self.phone(0, 'signal', **{**leave, 'key': 'k2'})
+        self.assertFalse(self.command('unlock').json()['people'][0]['locked'])
+        self.assertEqual(self.command('unlock', participant='x').status_code, 400)
+
     def test_whole_game(self):
         for path in (f'/{self.game.code}', f'/{self.game.code.lower()}/', f'/screen/{self.game.screen_token}/', f'/host/{self.game.pk}/'):
             self.assertEqual(self.phones[0].get(path, HTTP_HOST=GAME).status_code, 302 if 'host' in path else 200, path)
@@ -233,6 +277,18 @@ class GameUrlTests(QuizCase):
         self.assertEqual(self.command('remove', participant=Participant.objects.get().pk).json()['people'], [])
         self.assertEqual(self.state(0, 'new')['status'], 'removed')
         self.assertEqual(self.phone(0, 'answer', round_no=1, value=1), {'result': 'removed'})
+
+    def test_s140_s144_rename_command(self):
+        self.phone(0, 'join', name='Аня')
+        self.phone(1, 'join', name='Лев')
+        anna = Participant.objects.get(name='Аня').pk
+        self.assertEqual(self.command('rename', participant=anna, to='Лев').json()['refusal'], 'name_taken')
+        shown = self.command('rename', participant=anna, to='Анна').json()
+        self.assertNotIn('refusal', shown)
+        self.assertEqual({p['name'] for p in shown['people']}, {'Анна', 'Лев'})
+        self.assertEqual(self.state(0)['me']['name'], 'Анна')
+        self.assertEqual(self.command('rename', participant=anna).json()['refusal'], 'empty_name')
+        self.assertEqual(self.command('rename', participant=10 ** 6, to='Я').status_code, 404)
 
     def test_leave(self):
         self.phone(0, 'join', name='Аня')

@@ -3,8 +3,8 @@
    одно и то же в разном масштабе. */
 :root {
   color-scheme: light;
-  --ink: #22303a; --ap: #b9cedb; --pale: #e3edf3; --red: #9b3b4b; --blue: #2f5d8c;
-  --green: #3a6b56; --plum: #69508a; --mute: #56636d; --line: #dde1e4;
+  --ink: #22303a; --ap: #cde3f6; --pale: #edf5fc; --red: #9b3b4b; --blue: #2f5d8c;
+  --green: #3a6b56; --plum: #69508a; --ochre: #7a5518; --teal: #1d6b74; --slate: #4b5a68; --rust: #8c4a2f; --mute: #56636d; --line: #dde1e4;
   --d: 700 1em/1.12 "Geologica", sans-serif;
   --ML__static-fonts: true;
 }
@@ -67,6 +67,7 @@ body:has(.editor) .top { padding-inline: max(20px, calc(50vw - 760px)); }
 .scr .mid + p { margin-top: 1.2cqw; }
 .scr .num { font-size: 9.5cqw; }
 .top-row { align-items: flex-start; }
+.top-row > .num { flex: none; }
 .grow { flex: 1; }
 .flask { height: 33cqw; display: flex; }
 .pb .flask { justify-content: center; align-self: center; }
@@ -81,7 +82,8 @@ body:has(.editor) .top { padding-inline: max(20px, calc(50vw - 760px)); }
 .ph > .lv.wh { padding-top: 30px; }
 
 /* Варианты */
-.a0 { background: var(--red); } .a1 { background: var(--blue); } .a2 { background: var(--green); } .a3 { background: var(--plum); } .ink { background: var(--ink); }
+.a0 { background: var(--red); } .a1 { background: var(--blue); } .a2 { background: var(--green); } .a3 { background: var(--plum); }
+.a4 { background: var(--ochre); } .a5 { background: var(--teal); } .a6 { background: var(--slate); } .a7 { background: var(--rust); } .ink { background: var(--ink); }
 .an { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .an > * { border: 0; color: #fff; border-radius: 8px; font-weight: 600; text-align: left; }
 .an b { font: var(--d); font-size: 36px; }
@@ -97,6 +99,21 @@ body:has(.editor) .top { padding-inline: max(20px, calc(50vw - 760px)); }
 .scr .an { gap: 1.4cqw; }
 .scr .an > * { padding: 1.5cqw 2.2cqw; display: flex; gap: 2cqw; align-items: center; font-size: 3.3cqw; }
 .scr .an b { font-size: 4.8cqw; }
+/* От пяти до восьми вариантов */
+.ph > div .an.many { gap: 8px; }
+.ph > div .an.many > * { height: auto; min-height: 60px; flex-direction: row; align-items: center; justify-content: flex-start; gap: 10px; padding: 8px 10px; }
+.an.many .o { hyphens: auto; }
+.ph > div .an.many b { font-size: 22px; }
+.ph > .im .an.many > *, .ph > div .an.many.l > * { min-height: 46px; padding: 4px 10px; }
+.scr .an.many { gap: 1cqw; }
+.scr .an.many > * { padding: .9cqw 1.8cqw; font-size: 2.7cqw; }
+.scr .an.many b { font-size: 3.4cqw; }
+.scr .pb.h .an.many { gap: .7cqw; }
+.scr .pb.h .an.many > * { padding: .5cqw 1.6cqw; font-size: 2.3cqw; }
+.scr .pb.h .an.many b { font-size: 2.7cqw; }
+.bars.many .bar { margin: .5cqw 0; }
+.bars.many .bar b { font-size: 2.8cqw; }
+.bars.many .bar i { height: 2.6cqw; }
 
 /* Строки решения и подсказки */
 .lns { display: grid; gap: 8px; margin-top: auto; }
@@ -168,7 +185,7 @@ input[type=radio], input[type=checkbox] { width: 20px; height: 20px; margin: 0; 
 .three { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
 .wrap { flex-wrap: wrap; justify-content: flex-start; gap: 10px 28px; }
 .time { display: flex; align-items: center; gap: 10px; }
-.time .in { width: auto; }
+.time .in { width: 100px; }
 .formula { border: 2px solid var(--ink); border-radius: 9px; padding: 12px; }
 math-field { display: block; font-size: 24px; border: 2px solid var(--ink); border-radius: 9px; padding: 6px 10px; margin-bottom: 10px; }
 .preview { grid-area: view; position: sticky; top: 16px; display: grid; gap: 8px; justify-items: center; }
@@ -242,6 +259,25 @@ body:has(.phone) { overscroll-behavior: none; }
 .pl li > :last-child { flex: none; }
 .pl.one { columns: 1; }
 #people .pl { columns: 1; max-height: 50svh; overflow-y: auto; }
+/* Пульт: вопрос с ответом и решением */
+.task { overflow-wrap: anywhere; }
+.task img { display: block; max-width: 100%; max-height: 240px; margin: 8px 0; }
+.opts { margin: 8px 0; padding: 0; list-style: none; display: grid; gap: 6px; }
+ol.opts { padding-left: 1.4em; list-style: decimal; }
+/* Время следующего вопроса */
+.timing { display: flex; align-items: center; gap: 10px; margin: 6px 0; }
+.timing .btn { width: 46px; padding: 0; font-size: 22px; }
+.timing label { display: flex; align-items: center; gap: 6px; }
+.timing .in { width: 76px; margin: 0; padding: 8px; text-align: center; font: var(--d); font-size: 20px; }
+
+/* Записи контроля */
+.seen { white-space: normal; }
+.sig { list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 12px; max-height: 36svh; overflow-y: auto; }
+details { border-bottom: 1px solid var(--line); }
+summary { cursor: pointer; padding: 10px 0; }
+details .sig { max-height: none; margin: 0 0 14px; }
+.sol { background: var(--pale); border-radius: 8px; padding: 8px 12px; margin-top: 4px; max-height: 40svh; overflow-y: auto; }
+#person .err:empty { display: none; }
 .chip { color: #fff; border-radius: 5px; padding: 2px 8px; font-weight: 600; }
 .ok, .no { font-weight: 600; font-size: 18px; margin-left: 8px; }
 .ok { color: var(--green); }
