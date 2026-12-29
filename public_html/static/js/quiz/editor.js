@@ -28,9 +28,8 @@
     const time = new Date(S.savedAt).toLocaleTimeString('ru', {hour: '2-digit', minute: '2-digit'});
     const fresh = S.version === 1 && !S.drafts.length;
     $('#status').textContent = S.saving ? 'Сохраняем…' : dirty() ? 'Не сохранён' : fresh ? '' : 'Сохранён ' + time;
-    // Игра появится на третьем этапе плана
     const main = S.ready && !dirty()
-      ? '<button class="btn" disabled title="Игра появится на следующем этапе">Запустить</button>'
+      ? `<button class="btn" data-launch="/sets/${state.id}/launch/">Запустить</button>`
       : `<button class="btn" data-do="save" ${S.saving ? 'disabled' : ''}>Сохранить</button>`;
     if ($('#main').innerHTML !== main) $('#main').innerHTML = main;
     const text = S.message ? `<p class="note">${S.message}</p>` : notes.length ? `<p class="err">${notes.map(esc).join('. ')}</p>` : '';

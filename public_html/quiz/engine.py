@@ -82,7 +82,7 @@ def current_round(game):
 
 def hints_opened(rnd, now):
     """Сколько подсказок уже видно (S129)."""
-    return scoring.open_hints(rnd.snapshot, elapsed_ms(rnd, now))
+    return scoring.open_hints(rnd.snapshot, elapsed_ms(rnd, now)) if rnd.snapshot['kind'] == Kind.HINTS else 0
 
 
 def next_hint_at(rnd, now):
