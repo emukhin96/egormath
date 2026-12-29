@@ -3,15 +3,15 @@ import json
 
 from django.contrib.auth import views as auth_views
 from django.db.models import Prefetch
-from django.http import JsonResponse
+from django.http import FileResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_GET, require_POST
 
 from accounts.decorators import teacher_required
 
-from . import sets
-from .models import Question, QuizSet
+from . import images, sets
+from .models import Question, QuizImage, QuizSet
 
 
 class LoginView(auth_views.LoginView):
@@ -100,3 +100,23 @@ def set_copy(request, pk):
 def set_delete(request, pk):
     sets.delete(_own_set(request, pk))
     return redirect('index')
+
+
+@teacher_required
+@require_POST
+def image_upload(request):
+    try:
+        image = images.accept(request.user, request.FILES.get('file'))
+    except images.ImageError as error:
+        return JsonResponse({'error': str(error)}, status=400)
+    return JsonResponse(images.public(image))
+
+
+@require_GET
+def image(request, token):
+    """Копия картинки для экранов: без входа, файл по этому адресу не меняется."""
+    found = get_object_or_404(QuizImage, token=token)
+    response = FileResponse(found.copy.open('rb'), content_type=images.content_type(found))
+    response['Cache-Control'] = 'public, max-age=31536000, immutable'
+    response['X-Content-Type-Options'] = 'nosniff'
+    return response

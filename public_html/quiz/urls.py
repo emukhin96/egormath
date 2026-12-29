@@ -19,4 +19,6 @@ urlpatterns = [
     path('sets/<int:pk>/save/', views_host.set_save, name='set_save'),
     path('sets/<int:pk>/copy/', views_host.set_copy, name='set_copy'),
     path('sets/<int:pk>/delete/', views_host.set_delete, name='set_delete'),
+    path('img/', views_host.image_upload, name='image_upload'),
+    path('img/<str:token>', views_host.image, name='image'),
 ]
