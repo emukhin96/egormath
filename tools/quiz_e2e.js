@@ -941,6 +941,7 @@ if (!part || part === 'mask') {
     await see(anna, 'Нет связи. Отправляем ещё раз…');
     await anna.context().setOffline(false);
     await see(anna, 'Ответ принят');
+    await anna.locator('#view .mask-value').first().waitFor(); // свой ответ виден сразу
     await panel.locator('.pl li').filter({hasText: 'Аня'}).getByLabel('верно', {exact: true}).waitFor();
     await typeMath(lev, 0, '2');
     await typeMath(lev, 1, '-1');

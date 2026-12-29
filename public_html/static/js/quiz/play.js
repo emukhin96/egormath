@@ -47,7 +47,8 @@
 
   const head = s => `<div class="row"><span>${s.round_no} из ${s.rounds}</span><span class="num" data-left></span></div>`;
   const place = s => `<p class="mid">${s.me.place}-е место</p>`;
-  const value = () => L.sent?.round === L.state.round_no ? L.sent.value : L.state.value;
+  // Ответ по маске телефон отправляет полями, а показать может только разметку с сервера
+  const value = () => typeof L.state.value === 'string' && V.masked(L.state.question) || L.sent?.round !== L.state.round_no ? L.state.value : L.sent.value;
 
   function mine(q, v, title) {
     const shown = q.kind === 'est' ? '' : V.masked(q) ? V.given(q, v) : q.options && q.kind !== 'err' ? (q.kind === 'tf' ? q.options[v] : D.LETTERS[v]) : V.given(q, v);
@@ -194,7 +195,7 @@
     if (L.sending !== sending) return;
     L.sending = null;
     L.retrying = false;
-    if (result === 'accepted') L.sent = sending;
+    if (result === 'accepted') { L.sent = sending; if (V.masked(s.question)) net.refresh(); } // запись ответа по маске рисует сервер
     else if (result === 'late') L.late = round;
     else if (result === 'removed' || result === 'replaced') net.refresh();
     else L.error = numberError(s.question, result);
