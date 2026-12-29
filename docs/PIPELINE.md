@@ -2,9 +2,10 @@
 
 Как сейчас работает проект: разработка идёт локально, изменения уезжают в
 GitHub (`git@github.com:emukhin96/egormath.git`) через ветки и pull request'ы.
-После merge в `main` прод обновляют вручную по SSH:
-`/home/c/cs13661/egormath/deploy/deploy.sh`
-(инструкция — [deploy/DEPLOY.md](../deploy/DEPLOY.md)).
+После merge в `main` прод (VPS, Docker) обновляют вручную по SSH:
+`/opt/egormath/deploy/vps/deploy.sh` (инструкция — [deploy/VPS.md](../deploy/VPS.md)).
+Старый деплой на Timeweb (`deploy/deploy.sh`, [deploy/DEPLOY.md](../deploy/DEPLOY.md))
+устарел: там Python 3.10, а зависимости требуют 3.11+.
 
 Короткая версия для AI-агентов (команды, конвенции, чеклист) — в
 [AGENTS.md](../AGENTS.md) в корне репозитория.
@@ -575,8 +576,7 @@ tools/pr.sh comment <id> "Текст"        # ответ на общий ком
 `.github/pip-audit-known.txt`. Обновления версий приносит Dependabot (`.github/dependabot.yml`)
 одним PR в неделю.
 
-CI не деплоит: на Timeweb входящий SSH из GitHub Actions режется.
-После merge в `main` запустите на сервере `deploy/deploy.sh`.
+CI не деплоит. После merge в `main` запустите на VPS `deploy/vps/deploy.sh`.
 
 ## 7. Автоматизация pipeline (кандидаты на будущее)
 
