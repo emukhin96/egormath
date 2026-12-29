@@ -22,8 +22,8 @@ jobs:
         with:
           node-version: "22"
 
-      - name: Check canvas autosave
-        run: node --test tools/test_canvas.js
+      - name: Check canvas autosave and quiz scripts
+        run: node --test tools/test_canvas.js tools/test_quiz.js
 
       # app.css не в git: собираем его до тестов (тест collectstatic ждёт файл)
       - name: Build CSS

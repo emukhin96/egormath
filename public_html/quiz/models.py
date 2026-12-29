@@ -29,6 +29,11 @@ class QuizSet(models.Model):
     title = models.CharField('Название', max_length=120, blank=True)
     version = models.PositiveIntegerField(default=1)
     is_ready = models.BooleanField(default=False)
+    # Окно редактора, которое сохраняло последним: если ответ сервера до него
+    # не дошёл, оно повторит со старой версией, и это не правка в другом окне
+    editor = models.CharField(max_length=36, blank=True)
+    # Номер правки в этом окне: запоздавший старый запрос узнаётся по меньшему
+    editor_rev = models.PositiveIntegerField(default=0)
     updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:
@@ -64,6 +69,9 @@ class Question(models.Model):
     explanation = models.TextField(blank=True)
     data = models.JSONField(default=dict)
     image = models.ForeignKey(QuizImage, null=True, blank=True, on_delete=models.PROTECT, related_name='questions')
+    # Ошибки последнего сохранения: формулы проверяет KaTeX в браузере, сервер
+    # восстановить этот список сам не может
+    problems = models.JSONField(default=list)
 
     class Meta:
         verbose_name = 'Вопрос'

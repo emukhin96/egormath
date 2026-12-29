@@ -18,7 +18,7 @@ import math
 from fractions import Fraction
 
 from .condition import (
-    MAX_COUNTEREXAMPLE, ConditionError, ConditionTooHard, TooBig, find, matches, parse_number,
+    MAX_COUNTEREXAMPLE, ConditionBusy, ConditionError, ConditionTooHard, TooBig, find, matches, parse_number,
 )
 from .models import Kind
 
@@ -40,10 +40,41 @@ class AnswerError(ValueError):
         self.code = code
 
 
+# --- Поля каждого типа ---
+
+_FIELDS = {
+    Kind.TRUE_FALSE: {'answer': int},
+    Kind.ONE: {'options': list, 'answer': int},
+    Kind.NUMBER: {'answer': str},
+    Kind.NEAREST: {'answer': str},
+    Kind.ESTIMATE: {'answer': str, 'label': str, 'from': str, 'to': str, 'parts': int, 'view': str},
+    Kind.ERROR: {'options': list, 'answer': int},
+    Kind.COUNTER: {'condition': str, 'domain': str},
+    Kind.HINTS: {'hints': list, 'answer': str},
+    Kind.POLL: {'options': list},
+}
+
+
+def clean_data(kind, data, clean_text):
+    """Только известные поля и только нужного вида: в базу не попадает
+    ничего другого. Чужое значение становится пустым, о нём скажет ``errors``."""
+    data, cleaned = data if isinstance(data, dict) else {}, {}
+    for name, sort in _FIELDS[kind].items():
+        value = data.get(name)
+        if sort is int:
+            cleaned[name] = value if _is_int(value) and abs(value) < 1000 else None
+        elif sort is str:
+            cleaned[name] = clean_text(value)
+        else:
+            cleaned[name] = [clean_text(item) for item in value[:20]] if isinstance(value, list) else []
+    return cleaned
+
+
 # --- Ошибки автора ---
 
-def errors(q):
-    """Что мешает запустить набор с этим вопросом; пустой список — готов."""
+def errors(q, hurry=False):
+    """Что мешает запустить набор с этим вопросом; пустой список — готов.
+    ``hurry`` — новых подборов контрпримеров уже не начинать."""
     found = []
     text, explanation, data = q.get('text') or '', q.get('explanation') or '', q.get('data')
     if not str(text).strip():
@@ -58,7 +89,8 @@ def errors(q):
     check = _CHECKS.get(kind) if isinstance(kind, str) else None
     if check is None:
         return found + ['Выберите тип вопроса']
-    return found + check(data if isinstance(data, dict) else {})
+    data = data if isinstance(data, dict) else {}
+    return found + (check_counter(data, hurry) if kind == Kind.COUNTER else check(data))
 
 
 def _is_int(value):
@@ -134,11 +166,13 @@ def _check_estimate(data):
     return found
 
 
-def _check_counter(data):
+def check_counter(data, hurry=False):
     if data.get('domain') not in ('n', 'z'):
         return ['Выберите натуральные или целые числа']
     try:
-        numbers = find(str(data.get('condition') or ''), data['domain'])
+        numbers = find(str(data.get('condition') or ''), data['domain'], cached_only=hurry)
+    except ConditionBusy:
+        return ['Условие проверить не успели, сохраните ещё раз']
     except ConditionTooHard:
         return ['Условие слишком сложное, упростите его']
     except ConditionError:
@@ -159,7 +193,7 @@ _CHECKS = {
     Kind.NEAREST: _check_number,
     Kind.ESTIMATE: _check_estimate,
     Kind.ERROR: _check_error,
-    Kind.COUNTER: _check_counter,
+    Kind.COUNTER: check_counter,
     Kind.HINTS: _check_hints,
     Kind.POLL: _check_options,
 }

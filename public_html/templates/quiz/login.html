@@ -1,0 +1,17 @@
+{% extends "quiz/base.html" %}
+{% block title %}Вход{% endblock %}
+{% block body_class %}ap{% endblock %}
+{% block header %}{% endblock %}
+{% block content %}
+<main class="gate">
+  <form class="card" method="post">
+    {% csrf_token %}
+    <h1 class="big">Вход</h1>
+    <label>Логин<input class="in" name="username" autocomplete="username" autocapitalize="none" required value="{{ form.username.value|default_if_none:'' }}"{% if not form.errors %} autofocus{% endif %}></label>
+    <label>Пароль<input class="in{% if form.errors %} e{% endif %}" name="password" type="password" autocomplete="current-password" required{% if form.errors %} autofocus aria-describedby="error"{% endif %}></label>
+    {% if form.errors %}<p class="err" id="error" role="alert">Неверный логин или пароль</p>{% endif %}
+    <input type="hidden" name="next" value="{{ next }}">
+    <button class="btn">Войти</button>
+  </form>
+</main>
+{% endblock %}

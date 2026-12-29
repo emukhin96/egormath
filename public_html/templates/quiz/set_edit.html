@@ -1,0 +1,56 @@
+{% extends "quiz/base.html" %}
+{% load static %}
+{% block title %}{{ quiz_set }}{% endblock %}
+{% block styles %}<link rel="stylesheet" href="{% static 'vendor/katex/katex.min.css' %}">{% endblock %}
+{% block content %}
+<main class="editor" id="editor" data-mathlive="{% static 'vendor/mathlive/mathlive.min.js' %}">
+  <section class="set-head">
+    <label class="set-title">Название<input class="in" id="title" maxlength="120" autocomplete="off" placeholder="Разминка 8 класс"></label>
+    <div class="set-state">
+      <p class="s" id="status" role="status"></p>
+      <div class="btns" id="main"></div>
+    </div>
+    <div id="message" role="alert"></div>
+  </section>
+  <section class="set-list" aria-label="Вопросы">
+    <ol id="list"></ol>
+    <button class="btn o" data-do="add">Добавить вопрос</button>
+    <div class="set-tools">
+      <button class="lk" data-do="copy">Копировать набор</button>
+      <button class="lk" data-do="ask-delete">Удалить набор</button>
+    </div>
+  </section>
+  <section class="question" id="form" aria-label="Вопрос"></section>
+  <section class="preview" id="preview" aria-label="Как увидят вопрос" hidden>
+    <h2 class="s">Общий экран</h2>
+    <div class="scr"><div></div></div>
+    <h2 class="s">Телефон</h2>
+    <div class="ph"><div></div></div>
+  </section>
+</main>
+<dialog class="card" id="conflict">
+  <h2 class="mid"></h2>
+  <p></p>
+  <div class="btns">
+    <button class="btn" data-do="save-copy">Сохранить мои как копию</button>
+    <button class="btn o" data-do="reload">Открыть новую</button>
+  </div>
+</dialog>
+<dialog class="card" id="delete">
+  <h2 class="mid"></h2>
+  <p>Итоги прошлых игр останутся</p>
+  <div class="btns">
+    <button class="btn x" data-do="delete">Удалить</button>
+    <button class="btn o" data-do="close">Оставить</button>
+  </div>
+</dialog>
+<form id="post" method="post" hidden>{% csrf_token %}</form>
+{% endblock %}
+{% block scripts %}
+{{ state|json_script:'state' }}
+<script defer src="{% static 'vendor/katex/katex.min.js' %}"></script>
+<script defer src="{% static 'js/quiz/text.js' %}"></script>
+<script defer src="{% static 'js/quiz/draw.js' %}"></script>
+<script defer src="{% static 'js/quiz/draft.js' %}"></script>
+<script defer src="{% static 'js/quiz/editor.js' %}"></script>
+{% endblock %}
