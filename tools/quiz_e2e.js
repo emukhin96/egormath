@@ -1,5 +1,5 @@
 // Сквозная проверка викторин в настоящем браузере. Запуск из корня проекта:
-//   node tools/quiz_e2e.js [--part editor|play|game|mask] [--shots каталог]
+//   node tools/quiz_e2e.js [--part editor|play|game|mask|fit] [--shots каталог]
 // Нужен Playwright. Сервер, база и media — свои, во временном каталоге.
 const {test, before, after} = require('node:test');
 const assert = require('node:assert/strict');
@@ -1374,5 +1374,60 @@ if (!part || part === 'mask') {
     await button(lev, 'Ответить').click();
     await see(panel, 'Верно 2 из 2');
     await close([panel, anna, lev]);
+  });
+}
+
+if (!part || part === 'fit') {
+  // Самые тесные вопросы: длинное условие с рисунком, шесть дробей, промежутки, система
+  const seller = 'В магазине два продавца. A — «занят первый продавец», B — «занят второй продавец». P(A) = P(B) = 0,4, P(A ∩ B) = 0,3 (те же данные, что в вопросе 7). Найдите вероятность того, что занят ровно один продавец.';
+  const SIZES = {phone: [[320, 568], [360, 640], [390, 664], [430, 932], [568, 320], [740, 360], [844, 390], [768, 1024]], screen: [[1920, 1080], [1280, 720], [1024, 768], [800, 600]]};
+  const upload = (page, buffer) => page.evaluate(async data => {
+    const body = new FormData();
+    body.append('file', new Blob([Uint8Array.from(atob(data), c => c.charCodeAt(0))], {type: 'image/png'}), 'a.png');
+    return (await (await fetch('/img/', {method: 'POST', body, headers: {'X-CSRFToken': document.querySelector('[name=csrfmiddlewaretoken]').value}})).json()).token;
+  }, buffer.toString('base64'));
+  // Что не видно целиком и какие точки плашек отвечают за соседний вариант
+  const problems = page => page.evaluate(() => {
+    const view = document.getElementById('view'), bad = [], main = view.querySelector('.pb');
+    for (const el of [document.documentElement, view, main]) if (el && (el.scrollHeight > el.clientHeight + 1 || el.scrollWidth > el.clientWidth + 1)) bad.push('не помещается ' + el.className);
+    for (const o of view.querySelectorAll('.an > *')) {
+      const r = o.getBoundingClientRect(), k = (o.querySelector('.katex-html') || o.querySelector('.o')).getBoundingClientRect();
+      if (r.bottom > innerHeight || k.right > r.right || k.top < r.top - 2 || k.bottom > r.bottom + 2) bad.push('обрезан вариант ' + o.textContent);
+      if (o.dataset.answer) for (let y = r.top + 6; y < r.bottom - 6; y++) if (document.elementFromPoint(r.left + 60, y) !== o) { bad.push('чужое касание ' + o.dataset.answer); break; }
+    }
+    const pic = view.querySelector('.pic img')?.getBoundingClientRect();
+    if (pic && pic.width < 200 && pic.height < 85) bad.push('мелкая картинка');
+    return bad;
+  });
+
+  test('вопрос и варианты видны целиком на любом экране', async () => {
+    const panel = await host(), pic = await upload(panel, png(617, 392)), line = await upload(panel, png(1014, 144));
+    const code = await launch(panel, [
+      {kind: 'one', text: seller, image_token: pic, data: {options: ['0,1', '0,2', '0,48', '0,8'], answer: 1}},
+      {kind: 'one', text: 'Вычислите.\n$\\cos 150^\\circ$', data: {options: ['$\\dfrac{\\sqrt{3}}{3}$', '$-\\dfrac{1}{2}$', '$-\\dfrac{\\sqrt{3}}{2}$', '$-\\dfrac{\\sqrt{2}}{2}$', '$\\dfrac{1}{2}$', '$\\dfrac{\\sqrt{3}}{2}$'], answer: 2}},
+      {kind: 'one', text: 'Решите неравенство.\n$(x-5)(x+4)(x+3)^2 \\ge 0$', image_token: line, data: {options: ['$(-\\infty;\\ -4] \\cup [5;\\ +\\infty)$', '$(-\\infty;\\ -4] \\cup \\{-3\\} \\cup [5;\\ +\\infty)$', '$[-4;\\ 5]$', '$x < 1 \\;\\text{или}\\; x > 3$'], answer: 1}},
+      {kind: 'one', text: 'Как получить график этой функции из графика y = x²?\n$y = (x-3)^2 + 2$', image_token: await upload(panel, png(690, 690)), data: {options: ['влево на 3, вверх на 2', 'вправо на 3, вверх на 2', 'вправо на 3, вниз на 2', 'влево на 2, вверх на 3'], answer: 1}},
+      {kind: 'one', text: 'Раскройте скобки.', data: {options: ['$x^6 + 12x^5 + 60x^4 + 160x^3 + 240x^2 + 192x + 64 - 15x^4 - 120x^3 - 360x^2$', '$x^6 - 64$', '$x^6 + 64$', '$x^6 + 12x^5 + 64$'], answer: 0}},
+    ], 'Тесные вопросы');
+    const screen = await panel.context().newPage(), href = await panel.getByRole('link', {name: 'Общий экран'}).getAttribute('href');
+    screen.errors = [];
+    screen.on('pageerror', e => screen.errors.push(String(e)));
+    await screen.goto(base + href);
+    const anna = await phone(code, 'Аня'), lev = await phone(code, 'Лев');
+    await button(panel, 'Начать').click();
+    for (let no = 1; no <= 5; no++) {
+      await anna.locator('[data-answer]').first().waitFor();
+      await screen.locator('.an').waitFor();
+      for (const [page, sizes] of [[anna, SIZES.phone], [screen, SIZES.screen]]) for (const [width, height] of sizes) {
+        await page.setViewportSize({width, height});
+        await page.waitForTimeout(60);
+        await shot(page, `fit-${no}-${width}`);
+        assert.deepEqual(await problems(page), [], `вопрос ${no}, экран ${width}×${height}`);
+      }
+      await button(panel, 'Закрыть приём').click();
+      await button(panel, 'Дальше').click();
+      if (no < 5) { await see(panel, 'Следующий вопрос'); await button(panel, 'Дальше').click(); }
+    }
+    await close([anna, lev, screen]);
   });
 }

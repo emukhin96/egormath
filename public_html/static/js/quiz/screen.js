@@ -64,6 +64,7 @@
   setInterval(() => { if (state?.phase === 'question') draw(); }, 100);
   addEventListener('resize', () => T.fit(box));
   document.fonts?.addEventListener('loadingdone', () => T.fit(box));
+  T.loadFonts();
   // Нажатие разворачивает экран на весь проектор
   document.addEventListener('dblclick', () => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen?.());
   window.QuizNet.start({liveUrl: config.live, stateUrl: () => config.state, onState(next) { state = next; draw(); }});
