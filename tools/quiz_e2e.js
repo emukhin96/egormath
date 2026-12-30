@@ -1456,4 +1456,24 @@ if (!part || part === 'fit') {
     }
     await close([anna, lev]);
   });
+
+  test('строки маски не слипаются на телефоне, экране и пульте', async () => {
+    const panel = await host();
+    const code = await launch(panel, [{kind: 'mask', text: 'Утверждение верно?', data: {answer: '', mask: '$a > 0$ {{yesno: нет}}\n$b > 0$ {{yesno: да}}\n$c > 0$ {{yesno: да}}'}}], 'Строки маски');
+    const screen = await panel.context().newPage(), href = await panel.getByRole('link', {name: 'Общий экран'}).getAttribute('href');
+    screen.errors = [];
+    screen.on('pageerror', e => screen.errors.push(String(e)));
+    await screen.goto(base + href);
+    const anna = await phone(code, 'Аня'), lev = await phone(code, 'Лев');
+    await button(panel, 'Начать').click();
+    for (const page of [anna, screen, panel]) {
+      await page.locator('.mask-line').nth(2).waitFor();
+      const gaps = await page.evaluate(() => [...document.querySelectorAll('.mask-answer')].flatMap(m => {
+        const lines = [...m.querySelectorAll('.mask-line')].map(l => ({r: l.getBoundingClientRect(), size: parseFloat(getComputedStyle(l).fontSize)}));
+        return lines.slice(1).filter((l, i) => l.r.top < lines[i].r.bottom - 2).map((l, i) => (l.r.left - lines[lines.indexOf(l) - 1].r.right) / l.size);
+      }));
+      assert.ok(gaps.length && gaps.every(gap => gap > .4), `промежутки ${gaps}`);
+    }
+    await close([anna, lev, screen]);
+  });
 }

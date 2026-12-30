@@ -311,6 +311,8 @@ details .sig { max-height: none; margin: 0 0 14px; }
 .mask-slot { display: inline-block; vertical-align: middle; margin-left: .25em; max-width: 100%; }
 .mask .mask-slot { margin: 4px .25em; }
 .mask-line { white-space: nowrap; }
+/* Маска из нескольких строк: сервер убирает перенос, поэтому строки разделяет широкий пробел. В конце строки он исчезает */
+.mask-line + .mask-text:has(> span:empty)::after { content: ' '; word-spacing: .5em; }
 .mask .mask-line { display: inline-flex; flex-wrap: wrap; align-items: center; max-width: 100%; vertical-align: middle; white-space: normal; }
 .mask-value { font-weight: 600; }
 .mask-blank { letter-spacing: 1px; }
