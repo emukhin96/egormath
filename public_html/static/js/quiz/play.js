@@ -322,6 +322,7 @@
   sight?.addEventListener('resize', makeRoom);
   sight?.addEventListener('scroll', makeRoom);
   document.fonts?.addEventListener('loadingdone', () => T.fit(box));
+  T.loadFonts();
 
   setInterval(() => { if (L.state?.phase === 'question') draw(); }, 100);
   beat(true).then(() => {

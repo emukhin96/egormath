@@ -91,37 +91,55 @@
     return a > 10 && a < 20 ? many : b === 1 ? one : b > 1 && b < 5 ? few : many;
   }
 
-  /* Длинная формула ужимается до ширины своего места. Если она стала бы мельче
-     80%, варианты встают в один столбец на телефоне и в два на общем экране. */
-  function fit(el) {
-    const size = k => parseFloat(getComputedStyle(k).fontSize);
-    const go = () => {
-      let min = 1;
-      for (const k of el.querySelectorAll('.katex')) {
-        k.style.fontSize = '';
-        const box = k.closest('.o,p,li>span,b');
-        if (!box) continue;
-        const w = k.getBoundingClientRect().width, room = box.clientWidth;
-        if (room && w > room) {
-          const f = Math.max(.5, room / w * .98);
-          k.style.fontSize = size(k) * f + 'px';
-          if (box.matches('.o')) min = Math.min(min, f);
-        }
-        if (!box.matches('.o')) continue;
-        const h = Math.max(...[...k.querySelectorAll('.base')].map(b => b.getBoundingClientRect().height));
-        const high = box.parentElement.clientHeight - 10;
-        if (high > 0 && h > high) k.style.fontSize = size(k) * high / h + 'px';
+  /* Экран вопроса целиком помещается в окно. Сначала длинная формула ужимается до
+     ширины своего места; если она стала бы мельче 80%, варианты встают в один столбец
+     на телефоне и в два на общем экране. Затем уменьшаются плашки и текст. */
+  const size = k => parseFloat(getComputedStyle(k).fontSize);
+  function formulas(el) {
+    let min = 1;
+    for (const k of el.querySelectorAll('.katex')) {
+      k.style.fontSize = '';
+      const box = k.closest('.o,p,li>span,b');
+      if (!box) continue;
+      const w = k.getBoundingClientRect().width, room = box.clientWidth;
+      if (room && w > room) {
+        const f = Math.max(.5, room / w * .98);
+        k.style.fontSize = size(k) * f + 'px';
+        if (box.matches('.o')) min = Math.min(min, f);
       }
-      return min;
-    };
-    const options = el.querySelector('.an'), wide = el.querySelector('.pb.w');
-    options?.classList.remove('l', 'two');
-    if (go() < .8 && options) {
-      if (el.closest('.ph')) options.classList.add('l');
+    }
+    return min;
+  }
+  /* Не помещается: содержимое выше окна или картинка сжата в полоску */
+  function crowded(el) {
+    const main = el.querySelector('.pb');
+    if (el.scrollHeight > el.clientHeight + 1 || main && main.scrollHeight > main.clientHeight + 1) return true;
+    const pic = el.querySelector('.pic'), img = pic?.querySelector('img');
+    return !!img && pic.clientHeight < el.clientHeight * (el.closest('.ph') ? .3 : .24) && img.clientWidth < pic.clientWidth - 2 && img.clientWidth < parseFloat(img.style.getPropertyValue('--m')) - 2;
+  }
+  function fit(el) {
+    const options = el.querySelector('.an'), wide = el.querySelector('.pb.w'), phone = !!el.closest('.ph');
+    el.style.removeProperty('--k');
+    options?.classList.remove('l', 'two', 'tight', 'small');
+    if (formulas(el) < .8 && options) {
+      if (phone) options.classList.add('l');
       else if (wide) options.classList.add('two');
-      go();
+      formulas(el);
+    }
+    if (phone ? !options : !el.closest('.scr')) return;
+    const steps = phone ? ['tight', 'small', .92, .84] : [.95, .9, .85, .8, .75, .7, .65, .6, .55];
+    for (const step of steps) {
+      if (!crowded(el)) break;
+      if (typeof step === 'string') options.classList.add(step);
+      else el.style.setProperty('--k', step);
+      formulas(el);
     }
   }
 
-  return {render, maths, badFormulas, formulaAt, number, format, plural, esc, fit};
+  /* Шрифты формул загружаются до вопроса: иначе варианты сдвинулись бы под пальцем */
+  function loadFonts() {
+    for (const font of document.fonts || []) if (/KaTeX_(Main|Math|Size\d|AMS)/.test(font.family)) font.load().catch(() => {});
+  }
+
+  return {render, maths, badFormulas, formulaAt, number, format, plural, esc, fit, loadFonts};
 });
