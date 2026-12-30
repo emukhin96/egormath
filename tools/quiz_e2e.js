@@ -1430,4 +1430,30 @@ if (!part || part === 'fit') {
     }
     await close([anna, lev, screen]);
   });
+
+  test('ввод числа, шкала и порядок видны вместе с кнопкой на любом телефоне', async () => {
+    const panel = await host(), pic = await upload(panel, png(840, 560));
+    const code = await launch(panel, [
+      {kind: 'num', text: 'PA — касательная, PB = 4, BC = 5. Найдите PA.', image_token: pic, data: {answer: '6', mask: ''}},
+      {kind: 'est', text: 'Отметьте абсциссу вершины параболы.\n$y = x^2 - 7x + 1$', data: {answer: '3,5', label: 'x', from: '-5', to: '5', parts: 10, view: 'line'}},
+      {kind: 'mask', text: 'AB = 3, AC = 5, ∠A = 60°. Расставьте шаги, чтобы найти радиус описанной окружности треугольника ABC.', data: {answer: '', mask: '{{order: Теорема косинусов для BC|BC = √19|Теорема синусов|Выразить R}}'}},
+    ], 'Тесный ввод');
+    const anna = await phone(code, 'Аня'), lev = await phone(code, 'Лев');
+    await button(panel, 'Начать').click();
+    for (let no = 1; no <= 3; no++) {
+      await anna.locator(['.pad', '#mark', '.mask-order'][no - 1]).waitFor();
+      for (const [width, height] of SIZES.phone) {
+        await anna.setViewportSize({width, height});
+        await anna.waitForTimeout(60);
+        await shot(anna, `fit-input-${no}-${width}`);
+        const found = (await problems(anna)).filter(text => text !== 'мелкая картинка');
+        assert.deepEqual(found, [], `вопрос ${no}, экран ${width}×${height}`);
+        assert.ok(await button(anna, 'Ответить').evaluate(b => b.getBoundingClientRect().bottom <= innerHeight), `кнопка, вопрос ${no}, экран ${width}×${height}`);
+      }
+      await button(panel, 'Закрыть приём').click();
+      await button(panel, 'Дальше').click();
+      if (no < 3) { await see(panel, 'Следующий вопрос'); await button(panel, 'Дальше').click(); }
+    }
+    await close([anna, lev]);
+  });
 }
