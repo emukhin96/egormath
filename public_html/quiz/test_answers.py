@@ -46,8 +46,17 @@ class SubmitTests(GameCase):
 
     def test_s97_late(self):
         self.start()
-        self.assertEqual(self.send(1, 22), 'late')
+        self.assertEqual(self.send(1, 24), 'late')
         self.assertFalse(Answer.objects.exists())
+
+    def test_delivery_after_the_time_is_up(self):
+        """Ответ нажали вовремя, связь задержала его: сервер ждёт ещё две секунды."""
+        self.start()
+        self.assertEqual(engine.tick(self.game.pk, at(23.9)).phase, P.QUESTION)
+        self.assertEqual(answers.submit(self.people[0], 1, 1, at(23.9), 19500), 'accepted')
+        self.assertEqual(Answer.objects.get().elapsed_ms, 19500)
+        self.assertEqual(answers.submit(self.people[1], 1, 1, at(23.95), 19000), 'accepted')
+        self.assertPhase(P.REVIEW, 1)  # ответили все: дальше не ждём
 
     def test_last_millisecond(self):
         self.start()

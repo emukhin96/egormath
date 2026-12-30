@@ -30,7 +30,7 @@ def submit(participant, round_no, raw, now, spent=None):
         game = engine.lock(participant.game_id)
         if rnd.answers.filter(participant=participant).exists():
             return 'accepted'
-        if (game.phase, game.round_no) != (Game.Phase.QUESTION, rnd.no) or now >= rnd.closes_at:
+        if (game.phase, game.round_no) != (Game.Phase.QUESTION, rnd.no) or now >= rnd.closes_at + engine.DELIVERY:
             return 'late'
         if now < rnd.opens_at:
             return 'early'

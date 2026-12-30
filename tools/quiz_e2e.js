@@ -1067,7 +1067,7 @@ if (!part || part === 'game') {
     await button(anna, 'В 9').waitFor();
     await button(panel, 'Завершить игру').click();
     await see(panel, 'Вопрос 2 не будет засчитан');
-    await see(panel, 'Вернуться в игру будет нельзя');
+    await panel.getByText('Вернуться в игру будет нельзя').first().waitFor({timeout: 15000}); // 6 секунд и запас на доставку
     await button(panel, 'Завершить').click();
     await see(panel, 'Итоги');
     await see(lev, 'Верно 0 из 2');
@@ -1129,7 +1129,7 @@ if (!part || part === 'game') {
 
   test('время ответа считает телефон: медленная связь и обновление страницы не меняют результат', async () => {
     const panel = await host(), data = {options: ['8', '9', '10', '11'], answer: 1};
-    const code = await launch(panel, [{kind: 'one', text: 'Сколько будет 3²?', data}, {kind: 'one', text: 'Сколько будет 9 · 1?', data}], 'Честное время');
+    const code = await launch(panel, [{kind: 'one', text: 'Сколько будет 3²?', data}, {kind: 'one', text: 'Сколько будет 9 · 1?', data}, {kind: 'one', text: 'Сколько будет 10 − 1?', data, seconds: 5}], 'Честное время');
     const anna = await phone(code, 'Аня'), lev = await phone(code, 'Лев');
     // Ответ Ани идёт до сервера на 2,5 секунды дольше
     await anna.route('**/answer/', async route => { await new Promise(done => setTimeout(done, 2500)); await route.continue(); });
@@ -1151,6 +1151,20 @@ if (!part || part === 'game') {
     await button(lev, 'Б 9').click();
     const ms = await time;
     assert.ok(ms > 1500 && ms < 8000, `время ${ms}`);
+    await button(anna, 'Б 9').click();
+    await see(anna, 'Верно');
+
+    // Ответ нажат вовремя, но дошёл после конца времени
+    await anna.unroute('**/answer/');
+    await anna.route('**/answer/', async route => { await new Promise(done => setTimeout(done, 1500)); await route.continue(); });
+    await button(panel, 'Дальше').click();
+    await button(panel, 'Дальше').click();
+    await button(anna, 'Б 9').waitFor();
+    await anna.waitForFunction(() => document.querySelector('[data-left]').textContent === '1');
+    await button(anna, 'Б 9').click();
+    await see(lev, 'Время вышло');
+    assert.equal(await lev.locator('[data-answer]').count(), 0);
+    await see(anna, 'Верный ответ только у вас');
     await close([panel, anna, lev]);
   });
 }

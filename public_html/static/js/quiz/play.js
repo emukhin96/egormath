@@ -34,6 +34,8 @@
     if (s.phase === 'cancelled') return ['', msg('Игра отменена')];
     if (s.phase === 'finished') return ['', summary(s)];
     if (s.phase === 'question' && locked(s)) return ['', head(s) + msg('Вы ушли со страницы', 'Попросите ведущего разблокировать вопрос')];
+    // Время вышло, но сервер ещё ждёт ответы, которые нажали вовремя
+    if (s.phase === 'question' && value() == null && !L.sending && clock.now() >= s.closes_at) return ['', msg('Время вышло') + place(s)];
     if (s.phase === 'question' && !V.waiting(s) && value() == null) return question(s);
     if (L.offline) return ['', msg('Нет связи', 'Проверьте интернет. Очки сохранены.')];
     if (s.phase === 'lobby') return ['ap', `<div class="mida c"><p class="xl">${esc(s.me.name)}</p><p>Ждём начала</p>${config.lock ? '<p>Во время вопроса не уходите со страницы</p>' : ''}</div><p class="c">Вошли ${s.joined}</p>`];
@@ -214,7 +216,7 @@
     let result;
     do {
       const reply = await Net.send(config.base + 'answer/', {tab, round_no: round, value: raw, spent: time}, {
-        until: s.closes_at, onRetry() { if (L.sending === sending) { L.retrying = true; draw(); } }});
+        until: s.accepts_until, onRetry() { if (L.sending === sending) { L.retrying = true; draw(); } }});
       result = reply ? reply.result : 'late';
       // busy — вычислитель занят другими ответами; время ответа сервер запомнил
       if (result === 'early' || result === 'busy') await new Promise(done => setTimeout(done, result === 'early' ? 150 : 300 + Math.random() * 500));
