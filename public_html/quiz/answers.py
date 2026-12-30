@@ -6,7 +6,10 @@ from django.core.cache import caches
 from django.db import transaction
 
 from . import engine, kinds, watch
-from .models import Answer, Game, Participant
+from .models import Answer, Game, Kind, Participant
+
+# Самая большая задержка связи, которую прощаем участнику, миллисекунды
+MAX_DELAY = 5000
 
 
 def submit(participant, round_no, raw, now, spent=None):
@@ -50,10 +53,15 @@ def submit(participant, round_no, raw, now, spent=None):
 
 
 def _elapsed(rnd, now, spent):
-    """Время ответа по часам телефона: связь на него не влияет. Больше,
-    чем прошло на сервере, оно быть не может; без него верим серверу."""
+    """Время ответа по часам телефона: связь на него не влияет.
+
+    Телефону верим в пределах ``MAX_DELAY`` от серверного времени: выдуманный
+    ноль не даёт первого места. Подсказки сервер открывает всем сразу, и цену
+    ответа с ними определяет только его время."""
     received = engine.elapsed_ms(rnd, now)
-    return min(spent, received) if type(spent) is int and spent >= 0 else received
+    if type(spent) is not int or rnd.snapshot['kind'] == Kind.HINTS:
+        return received
+    return min(max(spent, received - MAX_DELAY, 0), received)
 
 
 def _first_received(rnd, participant, raw, now, busy):

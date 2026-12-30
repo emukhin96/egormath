@@ -150,8 +150,6 @@
     try { localStorage.setItem(START, JSON.stringify(start)); } catch { /* отсчёт живёт до обновления страницы */ }
   }
   function spent(s) {
-    // Подсказки открывает сервер, поэтому цена ответа с ними идёт от общего начала
-    if (s.question.kind === 'hint') return Math.max(0, Math.round(clock.now() - s.opens_at));
     return start.id === s.opens_at ? Math.max(0, Date.now() - start.at) : null;
   }
 
