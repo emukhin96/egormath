@@ -1126,6 +1126,33 @@ if (!part || part === 'game') {
     await see(anna, 'Верно 0 из 1');
     await close([anna, lev]);
   });
+
+  test('время ответа считает телефон: медленная связь и обновление страницы не меняют результат', async () => {
+    const panel = await host(), data = {options: ['8', '9', '10', '11'], answer: 1};
+    const code = await launch(panel, [{kind: 'one', text: 'Сколько будет 3²?', data}, {kind: 'one', text: 'Сколько будет 9 · 1?', data}], 'Честное время');
+    const anna = await phone(code, 'Аня'), lev = await phone(code, 'Лев');
+    // Ответ Ани идёт до сервера на 2,5 секунды дольше
+    await anna.route('**/answer/', async route => { await new Promise(done => setTimeout(done, 2500)); await route.continue(); });
+    const spent = page => page.waitForRequest('**/answer/').then(r => r.postDataJSON().spent);
+    await button(panel, 'Начать').click();
+    await button(anna, 'Б 9').click();
+    await lev.waitForTimeout(900);
+    await button(lev, 'Б 9').click();
+    await see(anna, '1-е место по скорости');
+    await see(lev, '2-е место по скорости');
+    await button(panel, 'Дальше').click();
+    await button(panel, 'Дальше').click();
+
+    // Обновление страницы не начинает отсчёт заново
+    await button(lev, 'Б 9').waitFor();
+    await lev.waitForTimeout(1500);
+    await lev.reload();
+    const time = spent(lev);
+    await button(lev, 'Б 9').click();
+    const ms = await time;
+    assert.ok(ms > 1500 && ms < 8000, `время ${ms}`);
+    await close([panel, anna, lev]);
+  });
 }
 
 /* Ввод в поле формулы. Первые доли секунды после щелчка MathLive не принимает клавиши */

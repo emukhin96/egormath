@@ -99,7 +99,8 @@ def answer(request, code):
         return JsonResponse({'result': 'removed'})
     if participant.tab != data.get('tab'):
         return JsonResponse({'result': 'replaced'})
-    return JsonResponse({'result': answers.submit(participant, data.get('round_no'), data.get('value'), now)})
+    return JsonResponse({'result': answers.submit(participant, data.get('round_no'), data.get('value'), now,
+                                                  data.get('spent'))})
 
 
 @csrf_exempt

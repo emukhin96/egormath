@@ -127,10 +127,30 @@
 
   function draw() {
     const fresh = V.put(box, ...view()), mask = box.querySelector('#mask');
+    noteStart();
     if (fresh && mask) Mask.start(mask);
     else if (fresh) Mask.hide();
     paintMask();
     if (L.state) V.tick(box, L.state);
+  }
+
+  /* Время ответа телефон считает сам: от появления вопроса с картинкой до нажатия.
+     Медленная связь его не увеличивает. После обновления страницы отсчёт прежний */
+  const START = 'quiz-start-' + config.code;
+  let start = {}, preload = null;
+  function noteStart() {
+    const s = L.state, id = s?.phase === 'question' && s.status === 'in' && !V.waiting(s) ? s.opens_at : 0;
+    if (!id || start.id === id) return;
+    const picture = box.querySelector('.pic img');
+    if (!box.querySelector('.q') || (picture && !picture.complete)) return;
+    try { const kept = JSON.parse(localStorage.getItem(START)); if (kept?.id === id) { start = kept; return; } } catch { /* начнём отсчёт сейчас */ }
+    start = {id, at: Date.now()};
+    try { localStorage.setItem(START, JSON.stringify(start)); } catch { /* отсчёт живёт до обновления страницы */ }
+  }
+  function spent(s) {
+    // Подсказки открывает сервер, поэтому цена ответа с ними идёт от общего начала
+    if (s.question.kind === 'hint') return Math.max(0, Math.round(clock.now() - s.opens_at));
+    return start.id === s.opens_at ? Math.max(0, Date.now() - start.at) : null;
   }
 
   /* На экране уже то, что нужно: перерисовка оборвала бы жест или набор */
@@ -177,6 +197,8 @@
     if (state.round_no !== L.round) Object.assign(L, {round: state.round_no, draft: null, error: '', sending: null, retrying: false, sent: null});
     if (state.status === 'in' && L.state?.status === 'join') L.error = '';
     L.state = state;
+    // Картинка загружается, пока вопрос ещё скрыт
+    if (state.phase === 'question' && state.question?.image) { preload = new Image(); preload.src = state.question.image.url; }
     if (gone()) { net.stop(); clearTimeout(beating); }
     draw();
   }
@@ -186,12 +208,12 @@
   async function send(raw) {
     const s = L.state, round = s.round_no;
     if (L.sending || s.phase !== 'question' || clock.now() >= s.closes_at) return;
-    const sending = L.sending = {round, value: raw};
+    const sending = L.sending = {round, value: raw}, time = spent(s);
     L.error = '';
     draw();
     let result;
     do {
-      const reply = await Net.send(config.base + 'answer/', {tab, round_no: round, value: raw}, {
+      const reply = await Net.send(config.base + 'answer/', {tab, round_no: round, value: raw, spent: time}, {
         until: s.closes_at, onRetry() { if (L.sending === sending) { L.retrying = true; draw(); } }});
       result = reply ? reply.result : 'late';
       // busy — вычислитель занят другими ответами; время ответа сервер запомнил
@@ -303,6 +325,7 @@
     if (e.target.id === 'answer') L.draft = e.target.value;
     keep();
   });
+  box.addEventListener('load', noteStart, true); // картинка вопроса появилась
   addEventListener('pagehide', () => navigator.sendBeacon(config.base + 'leave/', JSON.stringify({tab})));
   addEventListener('pageshow', e => { if (e.persisted && !gone()) beat(true); });
   document.addEventListener('visibilitychange', () => { if (!document.hidden && !gone()) { beat(); net?.restart(); } });

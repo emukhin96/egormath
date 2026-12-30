@@ -9,10 +9,11 @@ from . import engine, kinds, watch
 from .models import Answer, Game, Participant
 
 
-def submit(participant, round_no, raw, now):
+def submit(participant, round_no, raw, now, spent=None):
     """``accepted``, ``late``, ``early``, ``locked`` или код ``kinds.AnswerError``.
 
-    ``now`` — время получения запроса. Засчитан первый ответ: повтор
+    ``now`` — время получения запроса, ``spent`` — сколько миллисекунд участник
+    отвечал по часам телефона. Засчитан первый ответ: повтор
     подтверждается, но ничего не меняет, даже если приём уже закрыт.
     """
     rnd = participant.game.rounds.filter(no=round_no).first() if type(round_no) is int else None
@@ -42,10 +43,17 @@ def submit(participant, round_no, raw, now):
         if problem:
             return problem
         Answer.objects.create(round=rnd, participant=participant, value=value, received_at=now,
-                              elapsed_ms=engine.elapsed_ms(rnd, now), correct=correct)
+                              elapsed_ms=_elapsed(rnd, now, spent), correct=correct)
         if not engine.close_if_all_in(game, now):
             engine.touch(game, 'quiz-host')
     return 'accepted'
+
+
+def _elapsed(rnd, now, spent):
+    """Время ответа по часам телефона: связь на него не влияет. Больше,
+    чем прошло на сервере, оно быть не может; без него верим серверу."""
+    received = engine.elapsed_ms(rnd, now)
+    return min(spent, received) if type(spent) is int and spent >= 0 else received
 
 
 def _first_received(rnd, participant, raw, now, busy):
