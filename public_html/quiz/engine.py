@@ -23,6 +23,8 @@ from .models import Game, Kind, Participant, QuizSet, Round
 P = Game.Phase
 # За это время все экраны узнают о вопросе и покажут его одновременно
 OPEN_LEAD = timedelta(seconds=2)
+# Столько после конца времени ждём ответы, которые нажали вовремя, но связь их задержала
+DELIVERY = timedelta(seconds=2)
 LOBBY_TTL = timedelta(days=7)
 IDLE_TTL = timedelta(hours=3)
 MIN_PLAYERS = 2
@@ -119,7 +121,7 @@ def _overdue(game, closes_at, now):
     if game.phase == P.LOBBY:
         return now >= game.created_at + LOBBY_TTL
     if game.phase == P.QUESTION:
-        return now >= closes_at
+        return now >= closes_at + DELIVERY
     if game.phase in (P.REVIEW, P.TABLE):
         return now >= game.command_at + IDLE_TTL
     return False
@@ -131,7 +133,7 @@ def _catch_up(game, now):
         if game.phase == P.LOBBY:
             _move(game, P.CANCELLED, game.created_at + LOBBY_TTL)
         elif game.phase == P.QUESTION:
-            close_round(game, closes)
+            close_round(game, closes + DELIVERY)
         else:
             _move(game, P.FINISHED, game.command_at + IDLE_TTL)
 
@@ -185,7 +187,7 @@ def close_if_all_in(game, now):
     if game.phase != P.QUESTION:
         return False
     rnd = current_round(game)
-    if not rnd.opens_at <= now < rnd.closes_at:
+    if not rnd.opens_at <= now < rnd.closes_at + DELIVERY:
         return False
     answered = set(rnd.answers.values_list('participant_id', flat=True))
     waiting = any(p.is_online(now) and p.pk not in answered

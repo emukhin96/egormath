@@ -6,13 +6,17 @@ from django.core.cache import caches
 from django.db import transaction
 
 from . import engine, kinds, watch
-from .models import Answer, Game, Participant
+from .models import Answer, Game, Kind, Participant
+
+# Самая большая задержка связи, которую прощаем участнику, миллисекунды
+MAX_DELAY = 5000
 
 
-def submit(participant, round_no, raw, now):
+def submit(participant, round_no, raw, now, spent=None):
     """``accepted``, ``late``, ``early``, ``locked`` или код ``kinds.AnswerError``.
 
-    ``now`` — время получения запроса. Засчитан первый ответ: повтор
+    ``now`` — время получения запроса, ``spent`` — сколько миллисекунд участник
+    отвечал по часам телефона. Засчитан первый ответ: повтор
     подтверждается, но ничего не меняет, даже если приём уже закрыт.
     """
     rnd = participant.game.rounds.filter(no=round_no).first() if type(round_no) is int else None
@@ -29,7 +33,7 @@ def submit(participant, round_no, raw, now):
         game = engine.lock(participant.game_id)
         if rnd.answers.filter(participant=participant).exists():
             return 'accepted'
-        if (game.phase, game.round_no) != (Game.Phase.QUESTION, rnd.no) or now >= rnd.closes_at:
+        if (game.phase, game.round_no) != (Game.Phase.QUESTION, rnd.no) or now >= rnd.closes_at + engine.DELIVERY:
             return 'late'
         if now < rnd.opens_at:
             return 'early'
@@ -42,10 +46,22 @@ def submit(participant, round_no, raw, now):
         if problem:
             return problem
         Answer.objects.create(round=rnd, participant=participant, value=value, received_at=now,
-                              elapsed_ms=engine.elapsed_ms(rnd, now), correct=correct)
+                              elapsed_ms=_elapsed(rnd, now, spent), correct=correct)
         if not engine.close_if_all_in(game, now):
             engine.touch(game, 'quiz-host')
     return 'accepted'
+
+
+def _elapsed(rnd, now, spent):
+    """Время ответа по часам телефона: связь на него не влияет.
+
+    Телефону верим в пределах ``MAX_DELAY`` от серверного времени: выдуманный
+    ноль не даёт первого места. Подсказки сервер открывает всем сразу, и цену
+    ответа с ними определяет только его время."""
+    received = engine.elapsed_ms(rnd, now)
+    if type(spent) is not int or rnd.snapshot['kind'] == Kind.HINTS:
+        return received
+    return min(max(spent, received - MAX_DELAY, 0), received)
 
 
 def _first_received(rnd, participant, raw, now, busy):

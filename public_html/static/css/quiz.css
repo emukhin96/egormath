@@ -311,6 +311,8 @@ details .sig { max-height: none; margin: 0 0 14px; }
 .mask-slot { display: inline-block; vertical-align: middle; margin-left: .25em; max-width: 100%; }
 .mask .mask-slot { margin: 4px .25em; }
 .mask-line { white-space: nowrap; }
+/* Маска из нескольких строк: сервер убирает перенос, поэтому строки разделяет широкий пробел. В конце строки он исчезает */
+.mask-line + .mask-text:has(> span:empty)::after { content: ' '; word-spacing: .5em; }
 .mask .mask-line { display: inline-flex; flex-wrap: wrap; align-items: center; max-width: 100%; vertical-align: middle; white-space: normal; }
 .mask-value { font-weight: 600; }
 .mask-blank { letter-spacing: 1px; }
@@ -335,7 +337,8 @@ details .sig { max-height: none; margin: 0 0 14px; }
 .mask-order-items { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
 .mask-order-item { display: flex; align-items: center; gap: 10px; background: #fff; border-radius: 8px; padding: 4px 6px 4px 12px; }
 .mask-order-item.dragging { opacity: .5; }
-.mask-order-handle { color: var(--mute); letter-spacing: -2px; }
+.mask-order-item > :not(.math-content, .mask-text) { flex: none; }
+.mask-order-handle { color: var(--mute); letter-spacing: -2px; white-space: nowrap; }
 .mask-order-tools { margin-left: auto; display: flex; gap: 4px; }
 .mask-order-move { width: 44px; height: 44px; border: 0; border-radius: 8px; background: var(--pale); }
 .mask-order-move:disabled { opacity: .35; }
@@ -359,11 +362,53 @@ details .sig { max-height: none; margin: 0 0 14px; }
 .typing .num { font-size: 32px; }
 .ph.typing > div { padding-block: 12px; }
 @media (orientation: landscape) and (max-height: 500px) {
-  .phone > div:has(.pad) { display: grid; max-width: none; grid-template-columns: 1fr 1fr; grid-auto-rows: min-content; column-gap: 20px; }
+  .phone > div:has(.pad) { display: grid; max-width: none; grid-template-columns: 1fr 1fr; grid-template-rows: auto auto minmax(0, 1fr); column-gap: 20px; padding-bottom: 10px; }
   .phone > div:has(.pad) > * { grid-column: 1; }
-  .phone > div > .pad { grid-column: 2; grid-row: 1 / span 5; }
-  .phone > div:has(.pad) > .btn { grid-column: 2; grid-row: 6; }
+  .phone > div > .pad { grid-column: 2; grid-row: 1 / span 6; margin-top: 0; }
+  .phone > div:has(.pad) > .btn { grid-column: 2; grid-row: 7; }
   .phone .pad > div > * { min-height: 40px; }
+  .phone:has(.pad) .pic { min-height: 0; margin: 4px 0; align-self: stretch; }
+  .phone > div:has(.pad) { padding-top: 20px; }
+  .phone:has(.pad) .num { font-size: 28px; line-height: 1; }
+  .phone:has(.pad) .q { margin: 4px 0; line-height: 1.25; font-size: 16px; }
+  .phone:has(.pad) .in { min-height: 40px; padding-block: 6px; }
+}
+/* Низкий телефон: клавиатура и кнопка видны вместе с условием */
+@media (orientation: portrait) and (max-height: 700px) {
+  .phone > div:has(.pad) { padding-top: 20px; padding-bottom: 10px; }
+  .phone:has(.pad) .num { font-size: 32px; }
+  .phone:has(.pad) .q { line-height: 1.3; }
+  .phone:has(.pad) .pic { min-height: 80px; margin: 6px 0; }
+  .phone .pad { gap: 5px; margin: 6px 0; }
+  .phone .pad > div { gap: 5px; }
+  .phone .pad > div > * { min-height: 38px; }
+}
+/* Телефон в редакторе невысокий: клавиатура и кнопка видны вместе с условием */
+.preview .ph > div:has(.pad) { padding: 20px 18px 10px; }
+.preview .ph .num { font-size: 32px; }
+.preview .ph > div:has(.pad) .q { line-height: 1.3; }
+.preview .ph > div:has(.pad) .pic { min-height: 80px; margin: 6px 0; }
+.preview .ph .pad { gap: 5px; margin: 6px 0; }
+.preview .ph .pad > div { gap: 5px; }
+.preview .ph .pad > div > * { min-height: 38px; }
+/* Узкий телефон: формула рядом с кнопками «Выше» и «Ниже» */
+@media (max-width: 350px), (orientation: landscape) and (max-width: 600px) {
+  .phone .mask-order-item { gap: 6px; padding-left: 8px; }
+  .phone .mask-order-move { width: 40px; }
+}
+.preview .ph .mask-order-item { gap: 6px; padding-left: 8px; }
+.preview .ph .mask-order-move { width: 40px; }
+/* Телефон боком: условие слева, поля маски или шкала справа */
+@media (orientation: landscape) and (max-height: 500px) {
+  .phone:not(.typing) > div:has(> .btn:is([form=mask], [data-do=mark])) { display: grid; max-width: none; grid-template-columns: 1fr 1fr; grid-template-rows: auto auto minmax(0, 1fr); column-gap: 20px; padding-bottom: 10px; }
+  .phone:not(.typing) > div:has(> .btn:is([form=mask], [data-do=mark])) > * { grid-column: 1; }
+  .phone:not(.typing) > div:has(> .btn:is([form=mask], [data-do=mark])) > .mida { grid-column: 2; grid-row: 1 / span 6; }
+  .phone:not(.typing) > div:has(> .btn:is([form=mask], [data-do=mark])) > .btn { grid-column: 2; grid-row: 7; }
+  .phone:not(.typing) > div:has(> .btn:is([form=mask], [data-do=mark])) > .pic { min-height: 0; margin: 4px 0; align-self: stretch; }
+  .phone:not(.typing) > div:has(> .btn[form=mask]):has(.mask-order) { grid-template-columns: 2fr 3fr; }
+  .phone .mask-order-move { height: 38px; }
+  .phone .mask-order-items { gap: 4px; }
+  .phone .mask-order-item { padding-block: 2px; }
 }
 /* Телефон боком: условие слева, варианты справа */
 @media (orientation: landscape) and (max-height: 500px) {

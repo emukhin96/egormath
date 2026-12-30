@@ -27,6 +27,16 @@ class SubmitTests(GameCase):
         self.assertEqual((answer.value, answer.elapsed_ms, answer.points), (1, 3000, 0))
         self.assertPhase(P.QUESTION, 1)
 
+    def test_time_from_the_phone(self):
+        """Время считает телефон, но не больше серверного и не меньше его на пять секунд."""
+        for spent, saved in ((6200, 6200), (0, 5000), (-5, 5000), (90000, 10000), ('1', 10000), (True, 10000), (1.5, 10000), (None, 10000)):
+            with self.subTest(spent=spent):
+                Game.objects.all().delete()
+                self.setUp()
+                self.start()
+                self.assertEqual(answers.submit(self.people[0], 1, 1, at(12), spent), 'accepted')
+                self.assertEqual(Answer.objects.get().elapsed_ms, saved)
+
     def test_s95_second_answer_changes_nothing(self):
         self.start()
         self.send(1, 5)
@@ -36,8 +46,22 @@ class SubmitTests(GameCase):
 
     def test_s97_late(self):
         self.start()
-        self.assertEqual(self.send(1, 22), 'late')
+        self.assertEqual(self.send(1, 24), 'late')
         self.assertFalse(Answer.objects.exists())
+
+    def test_phone_does_not_set_the_price_of_hints(self):
+        self.start(sample('hint'))
+        self.assertEqual(answers.submit(self.people[0], 1, '36', at(17), 0), 'accepted')
+        self.assertEqual(Answer.objects.get().elapsed_ms, 15000)
+
+    def test_delivery_after_the_time_is_up(self):
+        """Ответ нажали вовремя, связь задержала его: сервер ждёт ещё две секунды."""
+        self.start()
+        self.assertEqual(engine.tick(self.game.pk, at(23.9)).phase, P.QUESTION)
+        self.assertEqual(answers.submit(self.people[0], 1, 1, at(23.9), 19500), 'accepted')
+        self.assertEqual(Answer.objects.get().elapsed_ms, 19500)
+        self.assertEqual(answers.submit(self.people[1], 1, 1, at(23.95), 19000), 'accepted')
+        self.assertPhase(P.REVIEW, 1)  # ответили все: дальше не ждём
 
     def test_last_millisecond(self):
         self.start()

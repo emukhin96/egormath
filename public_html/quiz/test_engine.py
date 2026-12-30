@@ -125,10 +125,10 @@ class StepTests(GameCase):
         self.reply(self.people[0], 1, 4)
         self.tick(21)
         self.assertPhase(P.QUESTION, 1)
-        # Экран спросил через час: приём всё равно закрыт в свой срок
+        # Экран спросил через час: приём всё равно закрыт в свой срок, через 2 секунды после конца времени
         self.tick(3600)
         self.assertPhase(P.REVIEW, 1)
-        self.assertEqual(self.round().closed_at, at(22))
+        self.assertEqual(self.round().closed_at, at(24))
         self.people[0].refresh_from_db()
         self.assertEqual((self.people[0].score, self.people[0].streak), (1000, 1))
         self.assertEqual(Answer.objects.get().points, 1000)
@@ -280,7 +280,7 @@ class DeadlineTests(GameCase):
         self.start()
         self.tick(self.WEEK)
         self.assertPhase(P.FINISHED, 1)
-        self.assertEqual(self.round().closed_at, at(22))
+        self.assertEqual(self.round().closed_at, at(24))
         self.assertFalse(self.round().voided)
 
     def test_tick_without_deadline_is_one_query(self):

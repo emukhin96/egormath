@@ -65,13 +65,14 @@
     range: ['Промежуток', '(1;+\\infty)'], pair: ['Пара чисел', '(2; 3)'], order: ['По порядку', '1|2|3']};
   const maskArea = d => `<div><label>Маска<textarea class="in low code" data-f="mask" maxlength="2000" spellcheck="false" placeholder="$x=\${{number: 2}}">${esc(d.mask)}</textarea></label>
         <div id="mask-note" role="status"></div>
+        <div class="para" id="mask-right" hidden></div>
         <p class="s">Добавить поле</p><div class="kinds">${Object.entries(FIELDS).map(([k, [name]]) => `<button class="btn o" data-field="${k}">${name}</button>`).join('')}</div>
         <details class="mask-help"><summary>Все виды полей</summary>${$('#mask-help').innerHTML}</details></div>`;
   /* Верный ответ задают либо простым полем, либо маской: в двух местах он бы разошёлся */
   const orMask = (d, simple) => d.masked ? maskArea(d) + '<div><button class="btn o" data-do="drop-mask">Убрать маску</button></div>'
     : simple + '<div><button class="btn o" data-do="add-mask">Добавить маску</button></div>';
   const BODY = {
-    mask: d => `<div><label>Верный ответ<input class="in" data-f="answer" data-tex maxlength="300" autocomplete="off" placeholder="$x=2$" value="${esc(d.answer)}"></label>
+    mask: d => `<div id="by-answer"><label>Верный ответ<input class="in" data-f="answer" data-tex maxlength="300" autocomplete="off" placeholder="Например, $x=2$" value="${esc(d.answer)}"></label>
         <button class="btn o" data-do="draft-mask">Создать маску</button></div>${maskArea(d)}`,
     tf: d => `<div><p class="lab">Верный ответ</p>${pressed('truth', {0: 'Верно', 1: 'Неверно'}, d.truth)}</div>`,
     one: d => variants(d, 'options', 'верный', 'choice', true),
@@ -238,12 +239,23 @@
   /* --- Маска: разбор, создание и пробный ответ — на сервере --- */
 
   const note = html => { if ($('#mask-note')) $('#mask-note').innerHTML = html; };
+  /* Верный ответ, который задаёт маска */
+  function paintRight(d) {
+    const el = $('#mask-right'), html = Draft.maskText(d).trim() && d.shown?.right;
+    if (!el) return;
+    el.hidden = !html;
+    el.innerHTML = html ? 'Верный ответ ' + html : '';
+    T.maths(el);
+  }
   const NO_ANSWER = 'Сервер не ответил. Попробуйте ещё раз.';
   function askMask(wait) {
     clearTimeout(timer);
     const no = ++asked, d = cur(), text = Draft.maskText(d);
     $('#trial').textContent = '';
     note('');
+    // Маска уже задаёт верный ответ: пустое поле для него рядом только сбивает
+    if ($('#by-answer')) $('#by-answer').hidden = !!text.trim() && !d.answer.trim();
+    paintRight(d);
     if (!text.trim()) { d.shown = null; return paintPreview(); }
     timer = setTimeout(async () => {
       let shown;
@@ -251,6 +263,7 @@
       if (Draft.maskText(d) !== text) return;
       d.shown = shown;
       if (no !== asked || d !== cur()) return;
+      paintRight(d);
       note(shown.problems.map(p => `<p class="err">${esc(p)}</p>`).join(''));
       paintPreview();
     }, wait);

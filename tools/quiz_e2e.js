@@ -1067,7 +1067,7 @@ if (!part || part === 'game') {
     await button(anna, 'В 9').waitFor();
     await button(panel, 'Завершить игру').click();
     await see(panel, 'Вопрос 2 не будет засчитан');
-    await see(panel, 'Вернуться в игру будет нельзя');
+    await panel.getByText('Вернуться в игру будет нельзя').first().waitFor({timeout: 15000}); // 6 секунд и запас на доставку
     await button(panel, 'Завершить').click();
     await see(panel, 'Итоги');
     await see(lev, 'Верно 0 из 2');
@@ -1126,6 +1126,47 @@ if (!part || part === 'game') {
     await see(anna, 'Верно 0 из 1');
     await close([anna, lev]);
   });
+
+  test('время ответа считает телефон: медленная связь и обновление страницы не меняют результат', async () => {
+    const panel = await host(), data = {options: ['8', '9', '10', '11'], answer: 1};
+    const code = await launch(panel, [{kind: 'one', text: 'Сколько будет 3²?', data}, {kind: 'one', text: 'Сколько будет 9 · 1?', data}, {kind: 'one', text: 'Сколько будет 10 − 1?', data, seconds: 5}], 'Честное время');
+    const anna = await phone(code, 'Аня'), lev = await phone(code, 'Лев');
+    // Ответ Ани идёт до сервера на 2,5 секунды дольше
+    await anna.route('**/answer/', async route => { await new Promise(done => setTimeout(done, 2500)); await route.continue(); });
+    const spent = page => page.waitForRequest('**/answer/').then(r => r.postDataJSON().spent);
+    await button(panel, 'Начать').click();
+    await button(anna, 'Б 9').click();
+    await lev.waitForTimeout(900);
+    await button(lev, 'Б 9').click();
+    await see(anna, '1-е место по скорости');
+    await see(lev, '2-е место по скорости');
+    await button(panel, 'Дальше').click();
+    await button(panel, 'Дальше').click();
+
+    // Обновление страницы не начинает отсчёт заново
+    await button(lev, 'Б 9').waitFor();
+    await lev.waitForTimeout(1500);
+    await lev.reload();
+    const time = spent(lev);
+    await button(lev, 'Б 9').click();
+    const ms = await time;
+    assert.ok(ms > 1500 && ms < 8000, `время ${ms}`);
+    await button(anna, 'Б 9').click();
+    await see(anna, 'Верно');
+
+    // Ответ нажат вовремя, но дошёл после конца времени
+    await anna.unroute('**/answer/');
+    await anna.route('**/answer/', async route => { await new Promise(done => setTimeout(done, 1500)); await route.continue(); });
+    await button(panel, 'Дальше').click();
+    await button(panel, 'Дальше').click();
+    await button(anna, 'Б 9').waitFor();
+    await anna.waitForFunction(() => document.querySelector('[data-left]').textContent === '1');
+    await button(anna, 'Б 9').click();
+    await see(lev, 'Время вышло');
+    assert.equal(await lev.locator('[data-answer]').count(), 0);
+    await see(anna, 'Верный ответ только у вас');
+    await close([panel, anna, lev]);
+  });
 }
 
 /* Ввод в поле формулы. Первые доли секунды после щелчка MathLive не принимает клавиши */
@@ -1169,6 +1210,28 @@ if (!part || part === 'mask') {
     await page.reload();
     await page.locator('.ph math-field').waitFor();
     assert.equal(await page.locator('[data-f=mask]').inputValue(), 'Сторона {{number: 10}}');
+    assert.deepEqual(page.errors, []);
+    await page.context().close();
+  });
+
+  test('редактор: маска показывает верный ответ, клавиатура видна в предпросмотре', async () => {
+    const page = await host();
+    await newSet(page, 'Порядок');
+    await button(page, 'Ответ формулой').click();
+    await text(page).fill('Расставьте параболы по высоте вершины');
+    await page.locator('[data-f=mask]').fill('{{order: y=x^2+4x|y=x^2|y=x^2-6x+12}}');
+    await page.locator('#mask-right .mask-value .katex').nth(2).waitFor();
+    assert.equal(await page.locator('#by-answer').isVisible(), false); // пустое поле ответа не спорит с маской
+    const whole = () => page.locator('.ph > div').evaluate(v => v.scrollHeight <= v.clientHeight && v.scrollWidth <= v.clientWidth);
+    assert.ok(await whole(), 'порядок в предпросмотре');
+    await page.locator('[data-f=mask]').fill('');
+    await page.locator('#by-answer').waitFor();
+    assert.equal(await page.locator('#mask-right').isVisible(), false);
+    await page.locator('[data-value=num]').click();
+    await text(page).fill('PA — касательная, PB = 4, BC = 5. Найдите PA.');
+    await page.locator('input[type=file]').setInputFiles({name: 'a.png', mimeType: 'image/png', buffer: png(840, 560)});
+    await page.locator('.ph .pic img').waitFor();
+    assert.ok(await whole(), 'клавиатура в предпросмотре');
     assert.deepEqual(page.errors, []);
     await page.context().close();
   });
@@ -1427,6 +1490,52 @@ if (!part || part === 'fit') {
       await button(panel, 'Закрыть приём').click();
       await button(panel, 'Дальше').click();
       if (no < 5) { await see(panel, 'Следующий вопрос'); await button(panel, 'Дальше').click(); }
+    }
+    await close([anna, lev, screen]);
+  });
+
+  test('ввод числа, шкала и порядок видны вместе с кнопкой на любом телефоне', async () => {
+    const panel = await host(), pic = await upload(panel, png(840, 560));
+    const code = await launch(panel, [
+      {kind: 'num', text: 'PA — касательная, PB = 4, BC = 5. Найдите PA.', image_token: pic, data: {answer: '6', mask: ''}},
+      {kind: 'est', text: 'Отметьте абсциссу вершины параболы.\n$y = x^2 - 7x + 1$', data: {answer: '3,5', label: 'x', from: '-5', to: '5', parts: 10, view: 'line'}},
+      {kind: 'mask', text: 'AB = 3, AC = 5, ∠A = 60°. Расставьте шаги, чтобы найти радиус описанной окружности треугольника ABC.', data: {answer: '', mask: '{{order: Теорема косинусов для BC|BC = √19|Теорема синусов|Выразить R}}'}},
+    ], 'Тесный ввод');
+    const anna = await phone(code, 'Аня'), lev = await phone(code, 'Лев');
+    await button(panel, 'Начать').click();
+    for (let no = 1; no <= 3; no++) {
+      await anna.locator(['.pad', '#mark', '.mask-order'][no - 1]).waitFor();
+      for (const [width, height] of SIZES.phone) {
+        await anna.setViewportSize({width, height});
+        await anna.waitForTimeout(60);
+        await shot(anna, `fit-input-${no}-${width}`);
+        const found = (await problems(anna)).filter(text => text !== 'мелкая картинка');
+        assert.deepEqual(found, [], `вопрос ${no}, экран ${width}×${height}`);
+        assert.ok(await button(anna, 'Ответить').evaluate(b => b.getBoundingClientRect().bottom <= innerHeight), `кнопка, вопрос ${no}, экран ${width}×${height}`);
+      }
+      await button(panel, 'Закрыть приём').click();
+      await button(panel, 'Дальше').click();
+      if (no < 3) { await see(panel, 'Следующий вопрос'); await button(panel, 'Дальше').click(); }
+    }
+    await close([anna, lev]);
+  });
+
+  test('строки маски не слипаются на телефоне, экране и пульте', async () => {
+    const panel = await host();
+    const code = await launch(panel, [{kind: 'mask', text: 'Утверждение верно?', data: {answer: '', mask: '$a > 0$ {{yesno: нет}}\n$b > 0$ {{yesno: да}}\n$c > 0$ {{yesno: да}}'}}], 'Строки маски');
+    const screen = await panel.context().newPage(), href = await panel.getByRole('link', {name: 'Общий экран'}).getAttribute('href');
+    screen.errors = [];
+    screen.on('pageerror', e => screen.errors.push(String(e)));
+    await screen.goto(base + href);
+    const anna = await phone(code, 'Аня'), lev = await phone(code, 'Лев');
+    await button(panel, 'Начать').click();
+    for (const page of [anna, screen, panel]) {
+      await page.locator('.mask-line').nth(2).waitFor();
+      const gaps = await page.evaluate(() => [...document.querySelectorAll('.mask-answer')].flatMap(m => {
+        const lines = [...m.querySelectorAll('.mask-line')].map(l => ({r: l.getBoundingClientRect(), size: parseFloat(getComputedStyle(l).fontSize)}));
+        return lines.slice(1).filter((l, i) => l.r.top < lines[i].r.bottom - 2).map((l, i) => (l.r.left - lines[lines.indexOf(l) - 1].r.right) / l.size);
+      }));
+      assert.ok(gaps.length && gaps.every(gap => gap > .4), `промежутки ${gaps}`);
     }
     await close([anna, lev, screen]);
   });

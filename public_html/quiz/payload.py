@@ -42,13 +42,13 @@ def _answer(q):
 def _common(game, now):
     """Общая часть и текущий раунд. До начала и после конца раунда нет."""
     state = {'server_now': _ms(now), 'title': game.title, 'phase': game.phase, 'round_no': game.round_no,
-             'rounds': 0, 'opens_at': None, 'closes_at': None, 'hint_at': None, 'question': None, 'next_image': None}
+             'rounds': 0, 'opens_at': None, 'closes_at': None, 'accepts_until': None, 'hint_at': None, 'question': None, 'next_image': None}
     # Текущий раунд и следующий: у него нужна только картинка и анонс на пульте
     near = {r.no: r for r in game.rounds.select_related('image').filter(no__in=(game.round_no, game.round_no + 1))}
     state['rounds'] = game.rounds.count()
     rnd, following = near.get(game.round_no), near.get(game.round_no + 1)
     if game.phase == P.QUESTION:
-        state.update(opens_at=_ms(rnd.opens_at), closes_at=_ms(rnd.closes_at),
+        state.update(opens_at=_ms(rnd.opens_at), closes_at=_ms(rnd.closes_at), accepts_until=_ms(rnd.closes_at + engine.DELIVERY),
                      hint_at=_ms(engine.next_hint_at(rnd, now)), question=_question(rnd, engine.hints_opened(rnd, now)))
     elif game.phase == P.REVIEW:
         state['question'] = _question(rnd, len(rnd.snapshot['data'].get('hints', ())))

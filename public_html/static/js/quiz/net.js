@@ -43,7 +43,7 @@
 
     function deadline(next) {
       const now = clock.now();
-      const times = [next.closes_at, next.hint_at].filter(t => t);
+      const times = [next.accepts_until, next.hint_at].filter(t => t);
       // Срок прошёл, а сервер ещё не заметил: спросим чуть позже
       return times.length ? Math.max(Math.min(...times), now + 100) + Math.random() * 300 : 0;
     }

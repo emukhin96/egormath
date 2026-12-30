@@ -119,13 +119,14 @@ def _mask_request(request):
 @teacher_required
 @require_POST
 def mask_view(request):
-    """Предпросмотр маски: ошибки, поля телефона и вид на общем экране."""
+    """Предпросмотр маски: ошибки, поля телефона, вид на общем экране и верный ответ."""
     try:
         _, sent = _mask_request(request)
     except sets.BadPayload as error:
         return JsonResponse({'error': str(error)}, status=400)
     problems = masks.problems(sent['mask'])
-    shown = {} if problems else {'fields': masks.fields(sent['mask']), 'blank': masks.filled(sent['mask'])}
+    shown = {} if problems else {'fields': masks.fields(sent['mask']), 'blank': masks.filled(sent['mask']),
+                                       'right': masks.right(sent['mask'])}
     return JsonResponse({'problems': problems, **shown})
 
 
