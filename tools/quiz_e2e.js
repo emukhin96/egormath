@@ -1407,6 +1407,7 @@ if (!part || part === 'fit') {
       {kind: 'one', text: 'Вычислите.\n$\\cos 150^\\circ$', data: {options: ['$\\dfrac{\\sqrt{3}}{3}$', '$-\\dfrac{1}{2}$', '$-\\dfrac{\\sqrt{3}}{2}$', '$-\\dfrac{\\sqrt{2}}{2}$', '$\\dfrac{1}{2}$', '$\\dfrac{\\sqrt{3}}{2}$'], answer: 2}},
       {kind: 'one', text: 'Решите неравенство.\n$(x-5)(x+4)(x+3)^2 \\ge 0$', image_token: line, data: {options: ['$(-\\infty;\\ -4] \\cup [5;\\ +\\infty)$', '$(-\\infty;\\ -4] \\cup \\{-3\\} \\cup [5;\\ +\\infty)$', '$[-4;\\ 5]$', '$x < 1 \\;\\text{или}\\; x > 3$'], answer: 1}},
       {kind: 'one', text: 'Как получить график этой функции из графика y = x²?\n$y = (x-3)^2 + 2$', image_token: await upload(panel, png(690, 690)), data: {options: ['влево на 3, вверх на 2', 'вправо на 3, вверх на 2', 'вправо на 3, вниз на 2', 'влево на 2, вверх на 3'], answer: 1}},
+      {kind: 'one', text: 'Раскройте скобки.', data: {options: ['$x^6 + 12x^5 + 60x^4 + 160x^3 + 240x^2 + 192x + 64 - 15x^4 - 120x^3 - 360x^2$', '$x^6 - 64$', '$x^6 + 64$', '$x^6 + 12x^5 + 64$'], answer: 0}},
     ], 'Тесные вопросы');
     const screen = await panel.context().newPage(), href = await panel.getByRole('link', {name: 'Общий экран'}).getAttribute('href');
     screen.errors = [];
@@ -1414,7 +1415,7 @@ if (!part || part === 'fit') {
     await screen.goto(base + href);
     const anna = await phone(code, 'Аня'), lev = await phone(code, 'Лев');
     await button(panel, 'Начать').click();
-    for (let no = 1; no <= 4; no++) {
+    for (let no = 1; no <= 5; no++) {
       await anna.locator('[data-answer]').first().waitFor();
       await screen.locator('.an').waitFor();
       for (const [page, sizes] of [[anna, SIZES.phone], [screen, SIZES.screen]]) for (const [width, height] of sizes) {
@@ -1425,7 +1426,7 @@ if (!part || part === 'fit') {
       }
       await button(panel, 'Закрыть приём').click();
       await button(panel, 'Дальше').click();
-      if (no < 4) { await see(panel, 'Следующий вопрос'); await button(panel, 'Дальше').click(); }
+      if (no < 5) { await see(panel, 'Следующий вопрос'); await button(panel, 'Дальше').click(); }
     }
     await close([anna, lev, screen]);
   });

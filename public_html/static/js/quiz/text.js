@@ -99,13 +99,19 @@
     let min = 1;
     for (const k of el.querySelectorAll('.katex')) {
       k.style.fontSize = '';
+      k.classList.remove('wrap');
       const box = k.closest('.o,p,li>span,b');
       if (!box) continue;
       const w = k.getBoundingClientRect().width, room = box.clientWidth;
       if (room && w > room) {
-        const f = Math.max(.5, room / w * .98);
-        k.style.fontSize = size(k) * f + 'px';
+        const f = room / w * .98, base = size(k);
         if (box.matches('.o')) min = Math.min(min, f);
+        k.style.fontSize = base * Math.max(.5, f) + 'px';
+        if (f >= .5) continue;
+        // Вдвое мельче и всё равно не влезает: переносится по знакам, как в тексте
+        k.classList.add('wrap');
+        const part = Math.max(...[...k.querySelectorAll('.base')].map(b => b.getBoundingClientRect().width)) / .5;
+        k.style.fontSize = base * Math.min(.7, room / part * .98) + 'px';
       }
     }
     return min;

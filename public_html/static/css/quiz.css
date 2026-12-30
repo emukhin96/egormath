@@ -150,7 +150,7 @@ body:has(.editor) .top { padding-inline: max(20px, calc(50vw - 760px)); }
 .fx { white-space: nowrap; }
 .fx .katex { white-space: normal; }
 /* Вариант из одной формулы не рвётся на строки: fit() ужимает его или ставит варианты в столбец */
-.o > .fx:only-child .katex { white-space: nowrap; }
+.o > .fx:only-child .katex:not(.wrap) { white-space: nowrap; }
 .pb { flex: 1; min-height: 0; display: grid; gap: 2cqw; grid-template-columns: minmax(0, 1fr); }
 .pb.h { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .pb.w { grid-template-rows: minmax(0, 1fr) auto; }
