@@ -383,6 +383,21 @@ details .sig { max-height: none; margin: 0 0 14px; }
   .phone .pad > div { gap: 5px; }
   .phone .pad > div > * { min-height: 38px; }
 }
+/* Телефон в редакторе невысокий: клавиатура и кнопка видны вместе с условием */
+.preview .ph > div:has(.pad) { padding: 20px 18px 10px; }
+.preview .ph .num { font-size: 32px; }
+.preview .ph > div:has(.pad) .q { line-height: 1.3; }
+.preview .ph > div:has(.pad) .pic { min-height: 80px; margin: 6px 0; }
+.preview .ph .pad { gap: 5px; margin: 6px 0; }
+.preview .ph .pad > div { gap: 5px; }
+.preview .ph .pad > div > * { min-height: 38px; }
+/* Узкий телефон: формула рядом с кнопками «Выше» и «Ниже» */
+@media (max-width: 350px), (orientation: landscape) and (max-width: 600px) {
+  .phone .mask-order-item { gap: 6px; padding-left: 8px; }
+  .phone .mask-order-move { width: 40px; }
+}
+.preview .ph .mask-order-item { gap: 6px; padding-left: 8px; }
+.preview .ph .mask-order-move { width: 40px; }
 /* Телефон боком: условие слева, поля маски или шкала справа */
 @media (orientation: landscape) and (max-height: 500px) {
   .phone:not(.typing) > div:has(> .btn:is([form=mask], [data-do=mark])) { display: grid; max-width: none; grid-template-columns: 1fr 1fr; grid-template-rows: auto auto minmax(0, 1fr); column-gap: 20px; padding-bottom: 10px; }
@@ -390,6 +405,7 @@ details .sig { max-height: none; margin: 0 0 14px; }
   .phone:not(.typing) > div:has(> .btn:is([form=mask], [data-do=mark])) > .mida { grid-column: 2; grid-row: 1 / span 6; }
   .phone:not(.typing) > div:has(> .btn:is([form=mask], [data-do=mark])) > .btn { grid-column: 2; grid-row: 7; }
   .phone:not(.typing) > div:has(> .btn:is([form=mask], [data-do=mark])) > .pic { min-height: 0; margin: 4px 0; align-self: stretch; }
+  .phone:not(.typing) > div:has(> .btn[form=mask]):has(.mask-order) { grid-template-columns: 2fr 3fr; }
   .phone .mask-order-move { height: 38px; }
   .phone .mask-order-items { gap: 4px; }
   .phone .mask-order-item { padding-block: 2px; }

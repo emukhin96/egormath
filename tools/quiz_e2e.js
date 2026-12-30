@@ -1173,6 +1173,28 @@ if (!part || part === 'mask') {
     await page.context().close();
   });
 
+  test('редактор: маска показывает верный ответ, клавиатура видна в предпросмотре', async () => {
+    const page = await host();
+    await newSet(page, 'Порядок');
+    await button(page, 'Ответ формулой').click();
+    await text(page).fill('Расставьте параболы по высоте вершины');
+    await page.locator('[data-f=mask]').fill('{{order: y=x^2+4x|y=x^2|y=x^2-6x+12}}');
+    await page.locator('#mask-right .mask-value .katex').nth(2).waitFor();
+    assert.equal(await page.locator('#by-answer').isVisible(), false); // пустое поле ответа не спорит с маской
+    const whole = () => page.locator('.ph > div').evaluate(v => v.scrollHeight <= v.clientHeight && v.scrollWidth <= v.clientWidth);
+    assert.ok(await whole(), 'порядок в предпросмотре');
+    await page.locator('[data-f=mask]').fill('');
+    await page.locator('#by-answer').waitFor();
+    assert.equal(await page.locator('#mask-right').isVisible(), false);
+    await page.locator('[data-value=num]').click();
+    await text(page).fill('PA — касательная, PB = 4, BC = 5. Найдите PA.');
+    await page.locator('input[type=file]').setInputFiles({name: 'a.png', mimeType: 'image/png', buffer: png(840, 560)});
+    await page.locator('.ph .pic img').waitFor();
+    assert.ok(await whole(), 'клавиатура в предпросмотре');
+    assert.deepEqual(page.errors, []);
+    await page.context().close();
+  });
+
   test('редактор: маска у числа, слова, списка и подсказок', async () => {
     const page = await host();
     await newSet(page, 'Маски везде');
